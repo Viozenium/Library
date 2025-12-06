@@ -1,5 +1,6 @@
 package com.library.model.service;
 
+import java.util.List;
 import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -11,9 +12,13 @@ import com.library.model.dto.LibroDtoIn;
 import com.library.model.dto.LibroDtoOut;
 import com.library.model.entity.Book;
 import com.library.model.entity.User;
+import com.library.model.exception.AuthorException;
 import com.library.model.exception.BookAlreadyExistsException;
 import com.library.model.exception.BookNotFoundException;
 import com.library.model.exception.InvalidPriceException;
+import com.library.model.exception.LanguageException;
+import com.library.model.exception.TitleException;
+import com.library.model.exception.TypeException;
 import com.library.model.repo.BookRepository;
 
 import jakarta.transaction.Transactional;
@@ -53,7 +58,8 @@ public class BookServ implements BookServImpl{
 		Book book = Book.builder().titolo(title).tipologia(type).autore(author).linguaggio(language).costo(price).identificativoIsbn(isbnId).build();
 
 		validatePrice(price);
-
+		validateInfo(title, type, author, language);
+		
 		if (finderType1(isbnId) != null) {
 			
 			log.error("il codice: " + isbnId + " risulta già presente nel sistema");
@@ -195,6 +201,28 @@ public class BookServ implements BookServImpl{
 	}
 
 	/**
+	 * Crea una lista di libri a partire dai dati contenuti in each elemento della lista fornita.
+	 * Per ogni libro richiama createDtoInParam per generare il relativo DTO e registrarlo nel sistema.
+	 *
+	 * @param newBooks lista dei libri da creare
+	 * @throws BookAlreadyExistsException se il libro è già presente
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Override
+	public void createListBookJson(List<LibroDtoIn> newBooks) {
+		
+		for (LibroDtoIn newBook : newBooks) {
+			createDtoInParam(
+					newBook.getTitolo(), newBook.getTipologia(),
+					newBook.getAutore(), newBook.getLinguaggio(),
+					newBook.getCosto()
+					);
+		}
+	    
+	}
+
+	/**
 	 * Valida il prezzo del libro.
 	 *
 	 * @param p prezzo da validare
@@ -208,6 +236,51 @@ public class BookServ implements BookServImpl{
 		if (!valid) {
 			log.error("Il prezzo inserito non è valido: " + p);
 			throw new InvalidPriceException("Il prezzo non è valido");
+		}
+		
+	}
+	
+	/**
+	 * Valida le informazioni di un libro
+	 * 	<li>title: deve avere almeno 4 caratteri e non essere vuoto</li>
+	 *  <li>type: deve avere almeno 4 caratteri e non essere vuoto</li>
+	 *  <li>author: deve avere almeno 4 caratteri e non essere vuoto</li>
+	 *  <li>language: deve avere almeno 2 caratteri e non essere vuoto</li>
+	 * @param title    il titolo del libro da validare
+	 * @param type     la tipologia del libro da validare
+	 * @param author   il nome dell'autore da validare
+	 * @param language la lingua del libro da validare
+	 * 
+	 * @throws TitleException    se il titolo è nullo, vuoto o troppo corto
+	 * @throws TypeException     se la tipologia è nulla, vuota o troppo corta
+	 * @throws AuthorException   se l'autore è nullo, vuoto o troppo corto
+	 * @throws LanguageException se la lingua è nulla, vuota o troppo corta
+	 * 
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private void validateInfo(String title, String type, String author, String language) {
+
+		boolean valid1 = !title.isBlank() && title.length() > 3;
+		boolean valid2 = !type.isBlank() && type.length() > 3;
+		boolean valid3 = !author.isBlank() && author.length() > 3;
+		boolean valid4 = !language.isBlank() && language.length() > 1;
+		
+		if (!valid1) {
+			log.error("Il titolo inserito non è valido: " + valid1);
+			throw new TitleException("Il titolo non è valido");
+		}
+		if (!valid2) {
+			log.error("La tipologia inserita non è valida: " + valid2);
+			throw new TypeException("La tipologia inserita non è valida");
+		}
+		if (!valid3) {
+			log.error("Autore inserito non è valido: " + valid3);
+			throw new AuthorException("Autore inserito non è valido");
+		}
+		if (!valid4) {
+			log.error("La lingua inserita non è valida: " + valid4);
+			throw new LanguageException("La lingua inserita non è valida");
 		}
 		
 	}
@@ -370,6 +443,7 @@ public class BookServ implements BookServImpl{
 		log.info("Proprietario: " + dto.getProprietario());
 		return dto;
 	}
+	
 
 // ----------------------------------------------------- DTO IN -----------------------------------------------------------
 

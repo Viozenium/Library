@@ -1,5 +1,7 @@
 package com.library.controller;
 
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -48,7 +50,15 @@ public class BookController {
 
 		return serv.createDtoInParam(title, type, author, language, price);
 	}
-
+	
+	@Operation(summary = "Crea una serie di libri json", description = "Inserisci uno o più libri tramite JSON")
+	@PostMapping("createList/")
+	public String createListBookJson(@RequestBody List <LibroDtoIn> updatedBook) {
+		serv.createListBookJson(updatedBook);
+		
+		return "Creazione effettuata";
+	}
+	
 	@Operation(summary = "Trova libro", description = "Trova il libro con gli stessi campi inseriti")
 	@GetMapping("/find")
 	public LibroDtoOut findBook(@RequestParam String title, @RequestParam String isbnId) {

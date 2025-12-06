@@ -1,5 +1,7 @@
 package com.library.model.service;
 
+import java.util.List;
+
 import com.library.model.dto.LibroDtoIn;
 import com.library.model.dto.LibroDtoOut;
 import com.library.model.entity.Book;
@@ -8,6 +10,8 @@ import com.library.model.entity.User;
 public interface BookServImpl {
 
 	public void deleteBook(String isbn);
+	
+	public void createListBookJson(List<LibroDtoIn> newBooks);
 	
 	public LibroDtoOut removeBookDto (String title, String isbnId);
 	
