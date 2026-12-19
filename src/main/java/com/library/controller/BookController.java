@@ -85,7 +85,7 @@ public class BookController {
 	@PatchMapping("/modify/param")
 	public LibroDtoOut modifyBook(@RequestParam String isbnId, @RequestParam(required = false) String title,
 			@RequestParam(required = false) String type, @RequestParam(required = false) String author,
-			@RequestParam(required = false) String language, @RequestParam(required = false) double price) {
+			@RequestParam(required = false) String language, @RequestParam(required = false) Double price) {
 
 		return serv.modifyBookParam(isbnId, title, type, author, language, price);
 

@@ -10,4 +10,6 @@ public interface BookRepository extends JpaRepository<Book, Long> {
 
 	public Book findByTitoloAndIdentificativoIsbn (String name, String isbnId);
 	public Book findByIdentificativoIsbn (String isbnId);
+
+	boolean existsByTitoloAndTipologiaAndAutoreAndLinguaggio(String titolo, String tipologia, String autore, String linguaggio);
 }

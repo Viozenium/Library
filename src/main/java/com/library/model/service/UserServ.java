@@ -89,10 +89,10 @@ public class UserServ implements UserServImpl {
 	 * @return messaggio di conferma dell'operazione
 	 * @throws UserNotFoundException se l'utente non è registrato
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Transactional
-	@CacheEvict(value = "userCache", key = "#email")
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	@Override
 	public String removeUser(String email) {
 
@@ -123,9 +123,10 @@ public class UserServ implements UserServImpl {
 	 * @return l'oggetto {@code UserDtoOut} aggiornato dopo l'assegnazione
 	 * @throws MaxBooksException se l'utente ha già raggiunto il limite massimo
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Transactional
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	@Override
 	public UserDtoOut bookAssignment(String email, String title, String isbn) {
 
@@ -153,9 +154,10 @@ public class UserServ implements UserServImpl {
 	 * @throws BookNotInPossessionException se il libro non è tra quelli in possesso
 	 *                                      dell'utente
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Transactional
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	@Override
 	public UserDtoOut removeBook(String email, String bookName) {
 
@@ -187,10 +189,10 @@ public class UserServ implements UserServImpl {
 	 * @throws UserNotFoundException se l'utente non è presente nel sistema con
 	 *                               l'email fornita
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Transactional
-	@CacheEvict(value = "userCache", key = "#email")
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	@Override
 	public UserDtoOut modifyUserParams(String name, String surname, String email) {
 
@@ -213,15 +215,23 @@ public class UserServ implements UserServImpl {
 	 * @return l'oggetto {@code UserDtoOut} aggiornato
 	 * @throws UserNotFoundException se l'utente non è presente nel sistema con
 	 *                               l'email fornita
+	 * @throws UserAlreadyExistException se la nuova email è già usata da un altro utente
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Transactional
-	@CacheEvict(value = "userCache", key = "#email")
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	@Override
 	public UserDtoOut modifyUserJson(String email, UserDtoIn uDtoIn) {
 
 		User user = finder(email);
+
+		String newEmail = uDtoIn.getEmail();
+		if (newEmail != null && !newEmail.equals(user.getEmail()) && userRep.existsByEmail(newEmail)) {
+			log.error("Email " + newEmail + " già registrata nel sistema");
+			throw new UserAlreadyExistException("Email già registrata.");
+		}
+
 		modifyUser(user, uDtoIn.getName(), uDtoIn.getSurname(), uDtoIn.getEmail());
 
 		userRep.save(user);
@@ -281,8 +291,9 @@ public class UserServ implements UserServImpl {
 	 * @throws UserNotFoundException se l'utente non è registrato con l'email
 	 *                               fornita
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
+	@Transactional
 	@Override
 	@Cacheable(value = "userCache", key = "#email")
 	public UserDtoOut findUser(String email) {

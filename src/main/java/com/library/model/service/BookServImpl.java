@@ -21,7 +21,7 @@ public interface BookServImpl {
 
 	public LibroDtoOut modifyBookJson(String isbnId, LibroDtoIn updatedBook);
 
-	public LibroDtoOut modifyBookParam(String isbnId, String title, String type, String author, String language, double price);
+	public LibroDtoOut modifyBookParam(String isbnId, String title, String type, String author, String language, Double price);
 
 	public LibroDtoIn createDtoInParam(String title, String type, String author, String language, double price);
 	

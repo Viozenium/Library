@@ -1,9 +1,12 @@
 package com.library.model.service;
 
+import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Optional;
+import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.EnableCaching;
 import org.springframework.stereotype.Service;
@@ -13,9 +16,11 @@ import com.library.model.dto.LibroDtoOut;
 import com.library.model.entity.Book;
 import com.library.model.entity.User;
 import com.library.model.exception.AuthorException;
+import com.library.model.exception.BookAlreadyAssignedException;
 import com.library.model.exception.BookAlreadyExistsException;
 import com.library.model.exception.BookNotFoundException;
 import com.library.model.exception.InvalidPriceException;
+import com.library.model.exception.IsbnException;
 import com.library.model.exception.LanguageException;
 import com.library.model.exception.TitleException;
 import com.library.model.exception.TypeException;
@@ -37,7 +42,8 @@ public class BookServ implements BookServImpl{
 	/**
 	 * Crea un nuovo libro e lo salva nel sistema, se non esiste già.
 	 * <p>
-	 * Il libro viene creato solo se il prezzo è maggiore di zero e non esiste già un libro con lo stesso ISBN.
+	 * Il libro viene creato solo se non esiste già un libro con lo stesso ISBN o con gli stessi dati.
+	 * Prezzo e informazioni devono essere già stati validati.
 	 * In caso contrario, viene sollevata un'eccezione.
 	 * </p>
 	 *
@@ -47,20 +53,17 @@ public class BookServ implements BookServImpl{
 	 * @param language  la lingua in cui è scritto il libro
 	 * @param isbnId    l'identificativo ISBN del libro
 	 * @param price     il prezzo del libro (deve essere maggiore di 0)
-	 * @throws InvalidPriceException se il prezzo è non valido
 	 * @throws BookAlreadyExistsException se il libro è già presente nel sistema
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.2
 	 */
 	@Transactional
 	private void createBook(String title, String type, String author, String language, String isbnId, double price) {
 
 		Book book = Book.builder().titolo(title).tipologia(type).autore(author).linguaggio(language).costo(price).identificativoIsbn(isbnId).build();
 
-		validatePrice(price);
-		validateInfo(title, type, author, language);
-		
-		if (finderType1(isbnId) != null) {
+		if (finderType1(isbnId) != null
+				|| bookRep.existsByTitoloAndTipologiaAndAutoreAndLinguaggio(title, type, author, language)) {
 			
 			log.error("il codice: " + isbnId + " risulta già presente nel sistema");
 			throw new BookAlreadyExistsException("Libro già presente nel sistema con ISBN: " + isbnId);
@@ -78,9 +81,8 @@ public class BookServ implements BookServImpl{
 	 * @param isbnId identificativo ISBN del libro
 	 * @return il libro trovato, oppure {@code null} se non esiste
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
-	@Cacheable("bookFinderCache")
 	private Book finderType1(String isbnId) {
 
 		Book b = null;
@@ -97,9 +99,8 @@ public class BookServ implements BookServImpl{
 	 * @return il libro trovato
 	 * @throws BookNotFoundException se il libro non viene trovato
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
-	@Cacheable(value = "bookFinderByTitleCache", key = "#title + '-' + #isbnId")
 	private Book finderType2(String title, String isbnId) {
 
 		Book b = null;
@@ -117,17 +118,23 @@ public class BookServ implements BookServImpl{
 	/**
 	 * Assegna un utente come proprietario di un libro identificato da titolo e ISBN.
 	 * Il libro viene aggiornato e salvato nel repository.
+	 * Un libro già assegnato deve essere prima restituito.
 	 *
 	 * @param user   l'utente da assegnare come proprietario
 	 * @param title  il titolo del libro
 	 * @param isbnId l'ISBN del libro
 	 * @return l'oggetto {@link Book} aggiornato con il nuovo proprietario
+	 * @throws BookAlreadyAssignedException se il libro ha già un proprietario
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Transactional
 	private Book setUser(User user, String title, String isbnId) {
 		Book b = finderType2(title, isbnId);
+		if (b.getProprietario() != null) {
+			log.error("Il libro " + title + " con codice: " + isbnId + " è già assegnato");
+			throw new BookAlreadyAssignedException("Il libro è già assegnato a un utente");
+		}
 		b.setProprietario(user);
 		log.info(title + " correttamente aggiunto: " + b.getProprietario());
 		bookRep.save(b);
@@ -155,6 +162,8 @@ public class BookServ implements BookServImpl{
 
 	/**
 	 * Genera un identificativo ISBN personalizzato in base ai dati del libro.
+	 * Alle iniziali segue un codice calcolato su tutti i campi: libri diversi hanno
+	 * codici diversi, mentre lo stesso libro genera sempre lo stesso codice.
 	 *
 	 * @param title    titolo del libro
 	 * @param type     tipologia del libro
@@ -162,9 +171,8 @@ public class BookServ implements BookServImpl{
 	 * @param language lingua del libro
 	 * @return una stringa ISBN generata
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
-	@Cacheable("isbnCache")
 	private String createIsbn(String title, String type, String author, String language) {
 
 		String isbn = "";
@@ -173,6 +181,10 @@ public class BookServ implements BookServImpl{
 		isbn += type.substring(0, 1);
 		isbn += author.substring(0, 1);
 		isbn += language.substring(0, 1);
+		isbn += "-";
+
+		String dati = String.join("\n", title, type, author, language);
+		isbn += UUID.nameUUIDFromBytes(dati.getBytes(StandardCharsets.UTF_8)).toString().substring(0, 8).toUpperCase();
 
 		log.info("Codice isbn creato: " + isbn);
 		return isbn;
@@ -184,17 +196,14 @@ public class BookServ implements BookServImpl{
 	 * @param isbn identificativo ISBN del libro da eliminare
 	 * @throws BookNotFoundException se il libro non è presente nel sistema
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.2
 	 */
 	@Override
 	@Transactional
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	public void deleteBook(String isbn) {
 
-		Book b = finderType1(isbn);
-		if (b == null) {
-			log.error("Libro non presente: " + isbn);
-			throw new BookNotFoundException("Libro non presente nel sistema");
-		}
+		Book b = findExisting(isbn);
 		log.info("Libro con codice: " + isbn + " Rimosso");
 		bookRep.delete(b);
 
@@ -203,20 +212,22 @@ public class BookServ implements BookServImpl{
 	/**
 	 * Crea una lista di libri a partire dai dati contenuti in each elemento della lista fornita.
 	 * Per ogni libro richiama createDtoInParam per generare il relativo DTO e registrarlo nel sistema.
+	 * Se un libro non è valido non ne viene salvato nessuno.
 	 *
 	 * @param newBooks lista dei libri da creare
 	 * @throws BookAlreadyExistsException se il libro è già presente
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Override
+	@Transactional
 	public void createListBookJson(List<LibroDtoIn> newBooks) {
 		
 		for (LibroDtoIn newBook : newBooks) {
 			createDtoInParam(
 					newBook.getTitolo(), newBook.getTipologia(),
 					newBook.getAutore(), newBook.getLinguaggio(),
-					newBook.getCosto()
+					Optional.ofNullable(newBook.getCosto()).orElse(0.0)
 					);
 		}
 	    
@@ -257,32 +268,96 @@ public class BookServ implements BookServImpl{
 	 * @throws LanguageException se la lingua è nulla, vuota o troppo corta
 	 * 
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	private void validateInfo(String title, String type, String author, String language) {
 
-		boolean valid1 = !title.isBlank() && title.length() > 3;
-		boolean valid2 = !type.isBlank() && type.length() > 3;
-		boolean valid3 = !author.isBlank() && author.length() > 3;
-		boolean valid4 = !language.isBlank() && language.length() > 1;
-		
-		if (!valid1) {
-			log.error("Il titolo inserito non è valido: " + valid1);
+		if (!isLongEnough(title, 4)) {
+			log.error("Il titolo inserito non è valido: " + title);
 			throw new TitleException("Il titolo non è valido");
 		}
-		if (!valid2) {
-			log.error("La tipologia inserita non è valida: " + valid2);
+		if (!isLongEnough(type, 4)) {
+			log.error("La tipologia inserita non è valida: " + type);
 			throw new TypeException("La tipologia inserita non è valida");
 		}
-		if (!valid3) {
-			log.error("Autore inserito non è valido: " + valid3);
+		if (!isLongEnough(author, 4)) {
+			log.error("Autore inserito non è valido: " + author);
 			throw new AuthorException("Autore inserito non è valido");
 		}
-		if (!valid4) {
-			log.error("La lingua inserita non è valida: " + valid4);
+		if (!isLongEnough(language, 2)) {
+			log.error("La lingua inserita non è valida: " + language);
 			throw new LanguageException("La lingua inserita non è valida");
 		}
 		
+	}
+
+	/**
+	 * Verifica che un testo sia presente, non vuoto e lungo almeno {@code min} caratteri.
+	 *
+	 * @param text testo da verificare (può essere null)
+	 * @param min  numero minimo di caratteri
+	 * @return {@code true} se il testo è valido
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private boolean isLongEnough(String text, int min) {
+
+		return text != null && !text.isBlank() && text.length() >= min;
+	}
+
+	/**
+	 * Applica a un libro solo i campi diversi da null, dopo averli validati.
+	 * I campi null mantengono il valore attuale.
+	 *
+	 * @param book     libro da modificare
+	 * @param title    nuovo titolo (può essere null)
+	 * @param type     nuova tipologia (può essere null)
+	 * @param author   nuovo autore (può essere null)
+	 * @param language nuova lingua (può essere null)
+	 * @param price    nuovo prezzo (può essere null)
+	 * @throws InvalidPriceException se il prezzo non è valido
+	 * @throws TitleException    se il titolo è vuoto o troppo corto
+	 * @throws TypeException     se la tipologia è vuota o troppo corta
+	 * @throws AuthorException   se l'autore è vuoto o troppo corto
+	 * @throws LanguageException se la lingua è vuota o troppo corta
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private void updateFields(Book book, String title, String type, String author, String language, Double price) {
+
+		if (price != null) {
+			validatePrice(price);
+		}
+		// per i campi non modificati si usa un valore valido: un vecchio dato non conforme non blocca la modifica
+		validateInfo(
+				Optional.ofNullable(title).orElse("----"), Optional.ofNullable(type).orElse("----"),
+				Optional.ofNullable(author).orElse("----"), Optional.ofNullable(language).orElse("----")
+				);
+
+		Optional.ofNullable(title).ifPresent(book::setTitolo);
+		Optional.ofNullable(type).ifPresent(book::setTipologia);
+		Optional.ofNullable(author).ifPresent(book::setAutore);
+		Optional.ofNullable(language).ifPresent(book::setLinguaggio);
+		Optional.ofNullable(price).ifPresent(book::setCosto);
+	}
+
+	/**
+	 * Cerca un libro tramite ISBN e segnala un errore se non esiste.
+	 *
+	 * @param isbnId identificativo ISBN del libro
+	 * @return il libro trovato
+	 * @throws BookNotFoundException se il libro non è presente nel sistema
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private Book findExisting(String isbnId) {
+
+		Book b = finderType1(isbnId);
+		if (b == null) {
+			log.error("Libro non presente: " + isbnId);
+			throw new BookNotFoundException("Libro non presente nel sistema");
+		}
+		return b;
 	}
 
 // ----------------------------------------------------- DTO OUT ----------------------------------------------------------
@@ -313,23 +388,33 @@ public class BookServ implements BookServImpl{
 	 * @return DTO aggiornato del libro
 	 * @throws InvalidPriceException se il prezzo non è valido
 	 * @throws BookNotFoundException se il libro non esiste
+	 * @throws BookAlreadyExistsException se il nuovo ISBN appartiene a un altro libro
+	 * @throws IsbnException se il nuovo ISBN è vuoto
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.2
 	 */
 	@Override
 	@Transactional
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	public LibroDtoOut modifyBookJson(String isbnId, LibroDtoIn updatedBook) {
 
-		Book existingBook = finderType1(isbnId);
+		Book existingBook = findExisting(isbnId);
 
-		Optional.ofNullable(updatedBook.getTitolo()).ifPresent(existingBook::setTitolo);
-		Optional.ofNullable(updatedBook.getTipologia()).ifPresent(existingBook::setTipologia);
-		Optional.ofNullable(updatedBook.getAutore()).ifPresent(existingBook::setAutore);
-		Optional.ofNullable(updatedBook.getLinguaggio()).ifPresent(existingBook::setLinguaggio);
-		Optional.ofNullable(updatedBook.getIdentificativoIsbn()).ifPresent(existingBook::setIdentificativoIsbn);
+		String newIsbn = updatedBook.getIdentificativoIsbn();
+		if (newIsbn != null && newIsbn.isBlank()) {
+			log.error("Il codice ISBN inserito è vuoto");
+			throw new IsbnException("Il codice ISBN non è valido");
+		}
+		if (newIsbn != null && !newIsbn.equals(isbnId) && finderType1(newIsbn) != null) {
+			log.error("il codice: " + newIsbn + " risulta già presente nel sistema");
+			throw new BookAlreadyExistsException("Libro già presente nel sistema con ISBN: " + newIsbn);
+		}
 
-		validatePrice(updatedBook.getCosto());
-		existingBook.setCosto(updatedBook.getCosto());
+		updateFields(
+				existingBook, updatedBook.getTitolo(), updatedBook.getTipologia(),
+				updatedBook.getAutore(), updatedBook.getLinguaggio(), updatedBook.getCosto()
+				);
+		Optional.ofNullable(newIsbn).ifPresent(existingBook::setIdentificativoIsbn);
 
 		log.info("dto modificato per intero:\n" + existingBook.toString());
 		bookRep.save(existingBook);
@@ -344,27 +429,22 @@ public class BookServ implements BookServImpl{
 	 * @param type     nuova tipologia (opzionale)
 	 * @param author   nuovo autore (opzionale)
 	 * @param language nuova lingua (opzionale)
-	 * @param price    nuovo prezzo
+	 * @param price    nuovo prezzo (opzionale)
 	 * @return DTO aggiornato del libro
 	 * @throws InvalidPriceException se il prezzo è non valido
 	 * @throws BookNotFoundException se il libro non esiste
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.2
 	 */
 	@Override
 	@Transactional
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	public LibroDtoOut modifyBookParam(String isbnId, String title, String type, String author, String language,
-			double price) {
+			Double price) {
 
-		Book existingBook = finderType1(isbnId);
+		Book existingBook = findExisting(isbnId);
 
-		Optional.ofNullable(title).ifPresent(existingBook::setTitolo);
-		Optional.ofNullable(type).ifPresent(existingBook::setTipologia);
-		Optional.ofNullable(author).ifPresent(existingBook::setAutore);
-		Optional.ofNullable(language).ifPresent(existingBook::setLinguaggio);
-
-		validatePrice(price);
-		existingBook.setCosto(price);
+		updateFields(existingBook, title, type, author, language, price);
 		log.info("dto parametri modificati:\n" + existingBook.toString());
 		bookRep.save(existingBook);
 		return libroDtoOut(existingBook);
@@ -376,10 +456,9 @@ public class BookServ implements BookServImpl{
 	 * @param b libro da convertire
 	 * @return DTO contenente i dati del libro
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Override
-	@Cacheable("dtoOutCache")
 	public LibroDtoOut libroDtoOut(Book b) {
 
 		LibroDtoOut dto = new LibroDtoOut();
@@ -410,9 +489,10 @@ public class BookServ implements BookServImpl{
 	 * @param isbnId l'ISBN del libro
 	 * @return un {@link LibroDtoOut} con il campo proprietario impostato a {@code null}
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Override
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	public LibroDtoOut removeBookDto (String title, String isbnId) {
 		
 		LibroDtoOut dto = findBook(title, isbnId);
@@ -431,9 +511,10 @@ public class BookServ implements BookServImpl{
 	 * @param isbnId l'ISBN del libro
 	 * @return un {@link LibroDtoOut} con il campo proprietario aggiornato all'e-mail dell'utente
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Override
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	public LibroDtoOut setUserDto (User user, String title, String isbnId) {
 		
 		setUser(user, title, isbnId);
@@ -459,10 +540,13 @@ public class BookServ implements BookServImpl{
 	 * @throws InvalidPriceException se il prezzo è non valido
 	 * @throws BookAlreadyExistsException se il libro è già presente
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Override
 	public LibroDtoIn createDtoInParam(String title, String type, String author, String language, double price) {
+
+		validatePrice(price);
+		validateInfo(title, type, author, language);
 
 		LibroDtoIn lDto = new LibroDtoIn();
 		String isbn = createIsbn(title, type, author, language);

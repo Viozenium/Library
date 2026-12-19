@@ -15,7 +15,7 @@ public class LibroDtoIn {
     private String tipologia;
     private String autore;
     private String linguaggio;
-    private double costo;
+    private Double costo;
 
 	 @Override
 	    public String toString() {

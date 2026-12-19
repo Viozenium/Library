@@ -1,7 +1,6 @@
 package com.library.controller;
 
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.validation.annotation.Validated;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -16,11 +15,12 @@ import com.library.model.dto.UserDtoOut;
 import com.library.model.service.UserServ;
 
 import io.swagger.v3.oas.annotations.Operation;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
 
 @RestController
 @RequestMapping("/api/users")
-@Validated
 public class UserController {
 	
 	/**
@@ -81,7 +81,7 @@ public class UserController {
 
 	@Operation(summary = "Modifica parametri", description = "modifica i parametri di una persona tramite Json")
 	@PatchMapping("/modify/json")
-	public UserDtoOut modifyUserJson(@RequestParam @NotBlank String email, @RequestBody UserDtoIn us) {
+	public UserDtoOut modifyUserJson(@RequestParam @NotBlank String email, @Valid @RequestBody UserDtoIn us) {
 
 		return user.modifyUserJson(email, us);
 	}
@@ -89,8 +89,8 @@ public class UserController {
 	@Operation(summary = "Modifica parametri", description = "modifica i parametri di una persona tramite campi specifici")
 	@PatchMapping("/modify/param")
 	public UserDtoOut modifyUserParam(@RequestParam @NotBlank String email,
-										@RequestParam(required = false) @NotBlank String nome,
-										@RequestParam(required = false) @NotBlank String cognome) {
+										@RequestParam(required = false) @Pattern(regexp = "(?s).*\\S.*") String nome,
+										@RequestParam(required = false) @Pattern(regexp = "(?s).*\\S.*") String cognome) {
 
 		return user.modifyUserParams(nome, cognome, email);
 	}

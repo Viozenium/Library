@@ -1,5 +1,6 @@
 package com.library.model.dto;
 
+import jakarta.validation.constraints.Pattern;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -13,8 +14,14 @@ import lombok.Setter;
 @NoArgsConstructor
 public class UserDtoIn {
 	
+	// null = campo non modificato; se presente non può essere vuoto
+	private static final String NON_VUOTO = "(?s).*\\S.*";
+
+	@Pattern(regexp = NON_VUOTO, message = "il nome non può essere vuoto")
 	private String name;
-    private String surname;
-    private String email;
+	@Pattern(regexp = NON_VUOTO, message = "il cognome non può essere vuoto")
+	private String surname;
+	@Pattern(regexp = NON_VUOTO, message = "l'email non può essere vuota")
+	private String email;
 
 }

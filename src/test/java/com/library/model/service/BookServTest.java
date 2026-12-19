@@ -122,7 +122,7 @@ public class BookServTest {
 		when(bookRep.findByIdentificativoIsbn(isbn)).thenReturn(new Book());
 
 		assertThrows(InvalidPriceException.class, () -> {
-			bookServ.modifyBookParam(isbn, null, null, null, null, -5);
+			bookServ.modifyBookParam(isbn, null, null, null, null, -5.0);
 		});
 	}
 

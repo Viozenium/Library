@@ -1,0 +1,297 @@
+package com.library;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+
+import com.library.model.dto.LibroDtoIn;
+import com.library.model.dto.UserDtoIn;
+import com.library.model.entity.Book;
+import com.library.model.entity.User;
+import com.library.model.exception.BookAlreadyAssignedException;
+import com.library.model.exception.BookAlreadyExistsException;
+import com.library.model.exception.BookNotFoundException;
+import com.library.model.exception.UserAlreadyExistException;
+import com.library.model.exception.UserNotFoundException;
+import com.library.model.repo.BookRepository;
+import com.library.model.repo.UserRepository;
+import com.library.model.service.BookServ;
+import com.library.model.service.UserServ;
+
+/**
+ * Test con contesto Spring reale (cache, transazioni e vincoli del database),
+ * su un database H2 in memoria: non serve PostgreSQL.
+ */
+@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:integrazione")
+@ActiveProfiles("h2")
+@AutoConfigureMockMvc
+class LibraryIntegrationTest {
+
+	@Autowired
+	private BookServ books;
+	@Autowired
+	private UserServ users;
+	@Autowired
+	private BookRepository bookRep;
+	@Autowired
+	private UserRepository userRep;
+	@Autowired
+	private MockMvc mvc;
+
+	private String creaLibro(String titolo) {
+		return books.createDtoInParam(titolo, "Romanzo", "Autore", "Italiano", 10).getIdentificativoIsbn();
+	}
+
+	// ---------------------------------------- CACHE ----------------------------------------
+
+	@Test
+	void findBook_mostraIlPrezzoAggiornato() {
+		String isbn = creaLibro("Cache prezzo");
+		assertEquals(10, books.findBook("Cache prezzo", isbn).getCosto());
+
+		books.modifyBookParam(isbn, null, null, null, null, 99.0);
+
+		assertEquals(99, books.findBook("Cache prezzo", isbn).getCosto());
+	}
+
+	@Test
+	void findBook_nonTrovaUnLibroEliminato() {
+		String isbn = creaLibro("Cache elimina");
+		books.findBook("Cache elimina", isbn);
+
+		books.deleteBook(isbn);
+
+		assertThrows(BookNotFoundException.class, () -> books.findBook("Cache elimina", isbn));
+	}
+
+	@Test
+	void acquistoERestituzione_aggiornanoLibroEUtente() {
+		String isbn = creaLibro("Cache acquisto");
+		users.createDtoin("Anna", "Rossi", "cache@test.it");
+		books.findBook("Cache acquisto", isbn);
+		users.findUser("cache@test.it");
+
+		users.bookAssignment("cache@test.it", "Cache acquisto", isbn);
+		assertEquals("cache@test.it", books.findBook("Cache acquisto", isbn).getProprietario());
+		assertEquals(1, users.findUser("cache@test.it").getBooksInPossession().size());
+
+		users.removeBook("cache@test.it", "Cache acquisto");
+		assertEquals("Non venduto", books.findBook("Cache acquisto", isbn).getProprietario());
+		assertEquals(0, users.findUser("cache@test.it").getBooksInPossession().size());
+	}
+
+	@Test
+	void cambioEmail_aggiornaIlProprietarioDelLibro() {
+		String isbn = creaLibro("Cache email");
+		users.createDtoin("Anna", "Rossi", "vecchia@test.it");
+		users.bookAssignment("vecchia@test.it", "Cache email", isbn);
+		books.findBook("Cache email", isbn);
+		users.findUser("vecchia@test.it");
+
+		users.modifyUserJson("vecchia@test.it", UserDtoIn.builder().email("nuova@test.it").build());
+
+		assertEquals("nuova@test.it", books.findBook("Cache email", isbn).getProprietario());
+		assertThrows(UserNotFoundException.class, () -> users.findUser("vecchia@test.it"));
+	}
+
+	// ------------------------------------- PROPRIETARIO ------------------------------------
+
+	@Test
+	void unLibroAssegnatoNonSiPuoRiassegnare() {
+		String isbn = creaLibro("Proprietario");
+		users.createDtoin("Anna", "Rossi", "primo@test.it");
+		users.createDtoin("Luca", "Verdi", "secondo@test.it");
+		users.bookAssignment("primo@test.it", "Proprietario", isbn);
+
+		assertThrows(BookAlreadyAssignedException.class,
+				() -> users.bookAssignment("secondo@test.it", "Proprietario", isbn));
+		assertThrows(BookAlreadyAssignedException.class,
+				() -> users.bookAssignment("primo@test.it", "Proprietario", isbn));
+		assertEquals("primo@test.it", books.findBook("Proprietario", isbn).getProprietario());
+
+		// dopo l'eliminazione del proprietario il libro torna disponibile
+		users.removeUser("primo@test.it");
+		users.bookAssignment("secondo@test.it", "Proprietario", isbn);
+		assertEquals("secondo@test.it", books.findBook("Proprietario", isbn).getProprietario());
+	}
+
+	// ----------------------------------------- ISBN ----------------------------------------
+
+	@Test
+	void libriDiversiConLeStesseInizialiHannoIsbnDiversi() {
+		String hamlet = books.createDtoInParam("Hamlet", "Dramma", "Shakespeare", "Inglese", 10).getIdentificativoIsbn();
+		String harry = books.createDtoInParam("Harry", "Distopia", "Simenon", "Italiano", 10).getIdentificativoIsbn();
+
+		assertNotEquals(hamlet, harry);
+		assertThrows(BookAlreadyExistsException.class,
+				() -> books.createDtoInParam("Hamlet", "Dramma", "Shakespeare", "Inglese", 12));
+	}
+
+	@Test
+	void unLibroConIsbnDelVecchioFormatoNonVieneDuplicato() {
+		bookRep.save(Book.builder().titolo("Emma").tipologia("Romanzo").autore("Austen").linguaggio("Inglese")
+				.costo(7).identificativoIsbn("Em-RAI").build());
+
+		assertThrows(BookAlreadyExistsException.class,
+				() -> books.createDtoInParam("Emma", "Romanzo", "Austen", "Inglese", 7));
+	}
+
+	// --------------------------------------- DUPLICATI -------------------------------------
+
+	@Test
+	void emailGiaUsata_nonSiPuoAssegnareConUnaModifica() {
+		users.createDtoin("Anna", "Rossi", "a@test.it");
+		users.createDtoin("Luca", "Verdi", "b@test.it");
+
+		assertThrows(UserAlreadyExistException.class,
+				() -> users.modifyUserJson("b@test.it", UserDtoIn.builder().email("a@test.it").build()));
+		// la propria email resta valida
+		assertEquals("Marco", users.modifyUserJson("b@test.it",
+				UserDtoIn.builder().name("Marco").email("b@test.it").build()).getName());
+
+		assertThrows(DataIntegrityViolationException.class,
+				() -> userRep.saveAndFlush(User.builder().nome("X").email("a@test.it").build()));
+	}
+
+	@Test
+	void isbnGiaUsato_nonSiPuoAssegnareConUnaModifica() {
+		String primo = creaLibro("Duplicato uno");
+		String secondo = creaLibro("Duplicato due");
+		LibroDtoIn modifica = new LibroDtoIn();
+		modifica.setCosto(5.0);
+		modifica.setIdentificativoIsbn(primo);
+
+		assertThrows(BookAlreadyExistsException.class, () -> books.modifyBookJson(secondo, modifica));
+		// il proprio ISBN resta valido
+		assertEquals(5, books.modifyBookJson(primo, modifica).getCosto());
+
+		assertThrows(DataIntegrityViolationException.class,
+				() -> bookRep.saveAndFlush(Book.builder().titolo("X").identificativoIsbn(primo).build()));
+	}
+
+	// -------------------------------------- VALIDAZIONE ------------------------------------
+
+	@Test
+	void campiVuoti_vengonoRifiutati() throws Exception {
+		mvc.perform(post("/api/users/create").param("nome", " ").param("cognome", "").param("email", ""))
+				.andExpect(status().isBadRequest());
+
+		users.createDtoin("Anna", "Rossi", "valida@test.it");
+		mvc.perform(patch("/api/users/modify/param").param("email", "valida@test.it").param("nome", " "))
+				.andExpect(status().isBadRequest());
+		mvc.perform(patch("/api/users/modify/json").param("email", "valida@test.it")
+				.contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"\"}"))
+				.andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void campiOpzionali_siPossonoOmettere() throws Exception {
+		users.createDtoin("Anna", "Rossi", "opzionale@test.it");
+		mvc.perform(patch("/api/users/modify/param").param("email", "opzionale@test.it").param("nome", "Sara"))
+				.andExpect(status().isOk());
+		mvc.perform(patch("/api/users/modify/json").param("email", "opzionale@test.it")
+				.contentType(MediaType.APPLICATION_JSON).content("{\"surname\":\"Neri\"}"))
+				.andExpect(status().isOk());
+		assertEquals("Sara", users.findUser("opzionale@test.it").getName());
+		assertEquals("Neri", users.findUser("opzionale@test.it").getSurname());
+	}
+
+	// ------------------------------------ MODIFICA LIBRO -----------------------------------
+
+	@Test
+	void modificaLibro_senzaPrezzoMantieneIlPrezzo() throws Exception {
+		String isbn = creaLibro("Prezzo opzionale");
+
+		mvc.perform(patch("/api/books/modify/param").param("isbnId", isbn).param("author", "Calvino"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.autore").value("Calvino"))
+				.andExpect(jsonPath("$.costo").value(10.0));
+		mvc.perform(patch("/api/books/modify/{isbn}", isbn).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"linguaggio\":\"Inglese\"}"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.linguaggio").value("Inglese"))
+				.andExpect(jsonPath("$.costo").value(10.0));
+	}
+
+	@Test
+	void modificaLibro_rifiutaCampiNonValidi() throws Exception {
+		String isbn = creaLibro("Campi validati");
+
+		for (String campo : new String[] { "title", "type", "author", "language" }) {
+			mvc.perform(patch("/api/books/modify/param").param("isbnId", isbn).param(campo, " "))
+					.andExpect(status().isBadRequest());
+		}
+		mvc.perform(patch("/api/books/modify/param").param("isbnId", isbn).param("price", "0"))
+				.andExpect(status().isBadRequest());
+		mvc.perform(patch("/api/books/modify/{isbn}", isbn).contentType(MediaType.APPLICATION_JSON)
+				.content("{\"identificativoIsbn\":\"\"}"))
+				.andExpect(status().isBadRequest());
+		assertEquals("Autore", books.findBook("Campi validati", isbn).getAutore());
+	}
+
+	// ------------------------------------ CREAZIONE LIBRO ----------------------------------
+
+	@Test
+	void creaLibro_conTitoloVuotoOMancante() throws Exception {
+		mvc.perform(post("/api/books/create").param("title", "").param("type", "Romanzo").param("author", "Autore")
+				.param("language", "Italiano").param("price", "10")).andExpect(status().isBadRequest());
+		mvc.perform(post("/api/books/createList/").contentType(MediaType.APPLICATION_JSON)
+				.content("[{\"tipologia\":\"Romanzo\",\"costo\":5}]")).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void creaLista_seUnLibroNonEValidoNonNeSalvaNessuno() throws Exception {
+		long prima = bookRep.count();
+
+		// il secondo libro non ha il prezzo
+		mvc.perform(post("/api/books/createList/").contentType(MediaType.APPLICATION_JSON).content("""
+				[{"titolo":"Lista uno","tipologia":"Romanzo","autore":"Autore","linguaggio":"Italiano","costo":9},
+				 {"titolo":"Lista due","tipologia":"Romanzo","autore":"Autore","linguaggio":"Italiano"}]"""))
+				.andExpect(status().isBadRequest());
+
+		assertEquals(prima, bookRep.count());
+	}
+
+	// ---------------------------------------- ERRORI ---------------------------------------
+
+	@Test
+	void erroriConIlCodiceHttpCorretto() throws Exception {
+		mvc.perform(get("/api/books/find").param("title", "Manca").param("isbnId", "X"))
+				.andExpect(status().isNotFound()).andExpect(jsonPath("$.detail").value("Libro non trovato"));
+		mvc.perform(patch("/api/books/modify/param").param("isbnId", "X").param("price", "5"))
+				.andExpect(status().isNotFound());
+		mvc.perform(patch("/api/books/modify/X").contentType(MediaType.APPLICATION_JSON).content("{}"))
+				.andExpect(status().isNotFound());
+		mvc.perform(delete("/api/books/remove").param("isbnId", "X")).andExpect(status().isNotFound());
+		mvc.perform(get("/api/users/find").param("email", "manca@test.it")).andExpect(status().isNotFound());
+
+		String isbn = creaLibro("Errori http");
+		users.createDtoin("Anna", "Rossi", "errori@test.it");
+		mvc.perform(post("/api/users/create").param("nome", "Anna").param("cognome", "Rossi")
+				.param("email", "errori@test.it")).andExpect(status().isConflict());
+		mvc.perform(patch("/api/users/remove").param("email", "errori@test.it").param("nomeLibro", "Errori http"))
+				.andExpect(status().isConflict());
+		users.bookAssignment("errori@test.it", "Errori http", isbn);
+		mvc.perform(patch("/api/users/buy").param("email", "errori@test.it").param("bookName", "Errori http")
+				.param("codiceISBN", isbn)).andExpect(status().isConflict());
+	}
+
+	@Test
+	void swagger_generaLaDocumentazione() throws Exception {
+		mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+	}
+
+}
