@@ -34,29 +34,117 @@ async function prova(azione) {
 }
 
 // ---------------------------------------------------------- DATI ---------------------------------------------------------
-// Gli elenchi arrivano dal server; "aperto" indica quale scheda mostrare.
+// Ricerca, ordinamento e pagine sono calcolati dal server: qui si tiene solo la pagina visibile.
+// "aperto" indica la scheda da mostrare, che può anche non essere nella pagina visibile.
 
-let libri = [];
-let utenti = [];
-const aperto = { isbn: null, email: null };
+const PER_PAGINA = { libri: 20, utenti: 10 };
+const elenchi = {
+	libri: { righe: [], pagina: 0, pagine: 0, totale: 0 },
+	utenti: { righe: [], pagina: 0, pagine: 0, totale: 0 },
+};
+const aperto = { libro: null, utente: null };
+const richieste = {};
 
-/** Rilegge gli elenchi dal server e ridisegna la pagina. */
-async function aggiorna() {
-	[libri, utenti] = await Promise.all([api.libri.elenco(), api.utenti.elenco()]);
-	disegna();
+/** Esegue una lettura; restituisce undefined se nel frattempo ne è partita una più recente. */
+async function ultima(nome, lettura) {
+	const numero = richieste[nome] = (richieste[nome] || 0) + 1;
+	try {
+		const esito = await lettura();
+		return numero === richieste[nome] ? esito : undefined;
+	} catch (e) {
+		if (numero === richieste[nome]) throw e;
+	}
 }
 
-function disegna() {
-	disegnaLibri();
-	disegnaUtenti();
+/** Filtri compilati nel modulo, senza quelli vuoti. */
+const filtri = (nome) =>
+	Object.fromEntries([...new FormData($("filtri-" + nome))].filter(([, valore]) => valore.trim()));
+
+/** Vero se è attivo almeno un filtro, oltre all'ordinamento. */
+const filtrato = (nome) => Object.keys(filtri(nome)).some((k) => k !== "sort");
+
+/** Segnala i filtri attivi che non si vedono quando il riquadro è chiuso. */
+function contaAltriFiltri() {
+	const attivi = Object.keys(filtri("libri")).filter((k) => k !== "sort" && k !== "text").length;
+	$("altri-filtri").textContent = "Altri filtri" + (attivi ? " (attivi: " + attivi + ")" : "");
 }
 
-/** Vero se uno dei campi contiene il testo cercato. */
-const contiene = (cercato, ...campi) =>
-	campi.some((c) => (c || "").toLowerCase().includes(cercato.trim().toLowerCase()));
+/** Legge dal server la pagina richiesta di "libri" o "utenti". */
+async function caricaElenco(nome, pagina = elenchi[nome].pagina) {
+	const esito = await ultima(nome, () =>
+		api[nome].cerca({ ...filtri(nome), page: pagina, size: PER_PAGINA[nome] }));
+	if (!esito) return;
+	const { number, totalPages, totalElements } = esito.page;
+	// l'ultima pagina può sparire dopo un'eliminazione
+	if (number > 0 && number >= totalPages) return caricaElenco(nome, Math.max(totalPages - 1, 0));
+	elenchi[nome] = { righe: esito.content, pagina: number, pagine: totalPages, totale: totalElements };
+	disegnaElenco(nome);
+}
 
-const conteggio = (nome, visibili, totale) =>
-	nome + ": " + (visibili === totale ? totale : visibili + " su " + totale);
+/** Rilegge dal server la scheda aperta. */
+async function caricaScheda(nome) {
+	const scelto = aperto[nome];
+	const dati = await ultima("scheda-" + nome, async () => {
+		if (!scelto) return null;
+		try {
+			return nome === "libro"
+				? await api.libri.trova(scelto.titolo, scelto.isbn)
+				: await api.utenti.trova(scelto.email);
+		} catch (e) {
+			if (e.stato === 404) return null; // eliminato
+			throw e;
+		}
+	});
+	if (dati === undefined) return;
+	if (!dati) aperto[nome] = null;
+	if (nome === "libro") mostraLibro(dati);
+	else mostraUtente(dati);
+}
+
+/** Rilegge tutto dal server e ridisegna la pagina. */
+const aggiorna = () => Promise.all([
+	caricaElenco("libri"), caricaElenco("utenti"), caricaScheda("libro"), caricaScheda("utente"),
+]);
+
+function disegnaElenco(nome) {
+	const { pagina, pagine, totale } = elenchi[nome];
+	if (nome === "libri") {
+		disegnaLibri();
+		contaAltriFiltri();
+	} else {
+		disegnaUtenti();
+	}
+
+	$("conteggio-" + nome).textContent =
+		(nome === "libri" ? "Libri" : "Utenti") + (filtrato(nome) ? " trovati: " : ": ") + totale;
+
+	const vai = (testo, nuova, attivo) => {
+		const b = bottone(testo, () => prova(() => caricaElenco(nome, nuova)));
+		b.disabled = !attivo;
+		return b;
+	};
+	$("pagine-" + nome).hidden = pagine < 2;
+	$("pagine-" + nome).replaceChildren(
+		vai("Precedente", pagina - 1, pagina > 0),
+		el("span", { textContent: "Pagina " + (pagina + 1) + " di " + pagine }),
+		vai("Successiva", pagina + 1, pagina + 1 < pagine));
+}
+
+/** Esegue la funzione solo quando si smette di scrivere. */
+function conCalma(funzione) {
+	let timer;
+	return (...argomenti) => {
+		clearTimeout(timer);
+		timer = setTimeout(() => funzione(...argomenti), 250);
+	};
+}
+
+for (const nome of ["libri", "utenti"]) {
+	const cerca = conCalma(() => prova(() => caricaElenco(nome, 0)));
+	$("filtri-" + nome).oninput = cerca;
+	$("filtri-" + nome).onreset = cerca;
+	$("filtri-" + nome).onsubmit = (evento) => evento.preventDefault();
+}
 
 /** Colore della copertina: sempre lo stesso per la stessa tipologia. */
 function colore(tipologia = "") {
@@ -82,10 +170,17 @@ function aggiungiGruppo() {
 	const campi = gruppo.map(({ nome, etichetta, suggerimenti, ...attributi }) => {
 		const input = el("input", { name: nome, required: true, autocomplete: "off", ...attributi });
 		const label = el("label", {}, etichetta, input);
-		if (suggerimenti?.length) {
-			const id = "suggerimenti-" + nome;
-			input.setAttribute("list", id);
-			label.append(el("datalist", { id }, ...suggerimenti.map((value) => el("option", { value }))));
+		if (suggerimenti) {
+			const elenco = el("datalist", { id: "suggerimenti-" + nome });
+			input.setAttribute("list", elenco.id);
+			label.append(elenco);
+			// se i suggerimenti non arrivano, il campo si può compilare lo stesso
+			const suggerisci = async () => {
+				const voci = await ultima("suggerimenti", () => suggerimenti(input.value.trim())).catch(() => []);
+				if (voci) elenco.replaceChildren(...voci.map((v) => el("option", v)));
+			};
+			input.addEventListener("input", conCalma(suggerisci));
+			suggerisci();
 		}
 		return label;
 	});
@@ -143,36 +238,37 @@ const prezzo = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EU
 const proprietario = (l) => (l.proprietario && l.proprietario !== "Non venduto" ? l.proprietario : null);
 
 function disegnaLibri() {
-	const visibili = libri.filter((l) =>
-		contiene($("filtro-libri").value, l.titolo, l.autore, l.tipologia, l.identificativoIsbn));
-	$("conteggio-libri").textContent = conteggio("Libri", visibili.length, libri.length);
-
-	$("scaffale").replaceChildren(...visibili.map((l) => {
-		const dorso = bottone("", () => apriLibro(l.identificativoIsbn), "dorso " + colore(l.tipologia));
+	const { righe } = elenchi.libri;
+	$("scaffale").replaceChildren(...righe.map((l) => {
+		const dorso = bottone("", () => apriLibro(l), "dorso " + colore(l.tipologia));
 		dorso.title = l.titolo + ", " + l.autore;
-		if (l.identificativoIsbn === aperto.isbn) dorso.setAttribute("aria-current", "true");
+		if (l.identificativoIsbn === aperto.libro?.isbn) dorso.setAttribute("aria-current", "true");
 		dorso.append(el("span", { textContent: l.titolo }));
 		return dorso;
 	}));
-	if (!visibili.length) {
+	if (!righe.length) {
 		$("scaffale").append(el("p", {
-			textContent: libri.length ? "Nessun libro corrisponde alla ricerca." : "Lo scaffale è vuoto. Crea il primo libro.",
+			textContent: filtrato("libri")
+				? "Nessun libro corrisponde alla ricerca." : "Lo scaffale è vuoto. Crea il primo libro.",
 		}));
 	}
-
-	const l = libri.find((x) => x.identificativoIsbn === aperto.isbn);
-	if (l) mostraLibro(l);
-	else $("dettaglio-libro").replaceChildren(
-		el("p", { className: "vuoto", textContent: "Scegli un libro dallo scaffale per vederne i dettagli." }));
 }
 
-function apriLibro(isbn) {
-	aperto.isbn = isbn;
+const scegliLibro = (l) => (aperto.libro = { titolo: l.titolo, isbn: l.identificativoIsbn });
+
+function apriLibro(l) {
+	scegliLibro(l);
 	location.hash = "libri";
-	disegna();
+	disegnaLibri();
+	prova(() => caricaScheda("libro"));
 }
 
 function mostraLibro(l) {
+	if (!l) {
+		$("dettaglio-libro").replaceChildren(
+			el("p", { className: "vuoto", textContent: "Scegli un libro dallo scaffale per vederne i dettagli." }));
+		return;
+	}
 	const chi = proprietario(l);
 	const dato = (nome, valore) => el("div", {}, el("dt", { textContent: nome }), el("dd", {}, valore));
 
@@ -199,7 +295,11 @@ function mostraLibro(l) {
 function finestraAssegna(l) {
 	apriFinestra({
 		titolo: "Assegna «" + l.titolo + "»",
-		campi: [{ nome: "email", etichetta: "Email dell'utente", type: "email", suggerimenti: utenti.map((u) => u.email) }],
+		campi: [{
+			nome: "email", etichetta: "Email dell'utente", type: "email",
+			suggerimenti: async (text) => (await api.utenti.cerca({ text, size: 20 })).content
+				.map((u) => ({ value: u.email, label: u.name + " " + u.surname })),
+		}],
 		pulsante: "Assegna",
 		conferma: async ({ email }) => {
 			await api.utenti.assegna(email, l.titolo, l.identificativoIsbn);
@@ -233,7 +333,7 @@ function finestraModificaLibro(l) {
 					identificativoIsbn: c.isbn, titolo: c.title, tipologia: c.type,
 					autore: c.author, linguaggio: c.language, costo: c.price,
 				});
-			aperto.isbn = aggiornato.identificativoIsbn;
+			scegliLibro(aggiornato);
 			avvisa("Libro modificato");
 		},
 	});
@@ -252,14 +352,12 @@ function finestraEliminaLibro(l) {
 	});
 }
 
-$("filtro-libri").oninput = disegnaLibri;
-
 $("nuovo-libro").onclick = () => apriFinestra({
 	titolo: "Nuovo libro",
 	campi: CAMPI_LIBRO,
 	pulsante: "Crea libro",
 	conferma: async (valori) => {
-		aperto.isbn = (await api.libri.crea(valori)).identificativoIsbn;
+		scegliLibro(await api.libri.crea(valori));
 		avvisa("Libro creato");
 	},
 });
@@ -281,34 +379,36 @@ $("nuovi-libri").onclick = () => apriFinestra({
 // -------------------------------------------------------- UTENTI ---------------------------------------------------------
 
 function disegnaUtenti() {
-	const visibili = utenti.filter((u) => contiene($("filtro-utenti").value, u.name + " " + u.surname, u.email));
-	$("conteggio-utenti").textContent = conteggio("Utenti", visibili.length, utenti.length);
-
-	$("elenco-utenti").replaceChildren(...visibili.map((u) => {
+	const { righe } = elenchi.utenti;
+	$("elenco-utenti").replaceChildren(...righe.map((u) => {
 		const riga = bottone("", () => apriUtente(u.email), "riga");
-		if (u.email === aperto.email) riga.setAttribute("aria-current", "true");
+		if (u.email === aperto.utente?.email) riga.setAttribute("aria-current", "true");
 		riga.append(el("strong", { textContent: u.name + " " + u.surname }), el("span", { textContent: u.email }));
 		return riga;
 	}));
-
-	const u = utenti.find((x) => x.email === aperto.email);
-	if (u) mostraUtente(u);
-	else $("dettaglio-utente").replaceChildren(el("p", {
-		className: "vuoto",
-		textContent: utenti.length ? "Scegli un utente dall'elenco per vederne i libri." : "Nessun utente registrato.",
-	}));
+	if (!righe.length) {
+		$("elenco-utenti").append(el("p", {
+			textContent: filtrato("utenti") ? "Nessun utente corrisponde alla ricerca." : "Nessun utente registrato.",
+		}));
+	}
 }
 
 function apriUtente(email) {
-	aperto.email = email;
+	aperto.utente = { email };
 	location.hash = "utenti";
-	disegna();
+	disegnaUtenti();
+	prova(() => caricaScheda("utente"));
 }
 
 function mostraUtente(u) {
+	if (!u) {
+		$("dettaglio-utente").replaceChildren(
+			el("p", { className: "vuoto", textContent: "Scegli un utente dall'elenco per vederne i libri." }));
+		return;
+	}
 	const suoi = u.booksInPossession || [];
 	const posti = suoi.map((l) => el("li", {},
-		bottone(l.titolo, () => apriLibro(l.identificativoIsbn), "collegamento"),
+		bottone(l.titolo, () => apriLibro(l), "collegamento"),
 		el("span", { textContent: l.autore }),
 		bottone("Restituisci", () => prova(() => restituisci(u.email, l)))));
 	for (let i = suoi.length; i < MAX_LIBRI; i++) {
@@ -329,12 +429,16 @@ function mostraUtente(u) {
 }
 
 function finestraAssegnaA(u) {
-	const liberi = libri.filter((l) => !proprietario(l));
+	let liberi = [];
 	apriFinestra({
 		titolo: "Assegna un libro a " + u.name,
 		campi: [
 			{
-				nome: "isbn", etichetta: "ISBN", suggerimenti: liberi.map((l) => l.identificativoIsbn),
+				nome: "isbn", etichetta: "ISBN (scrivi il titolo per cercarlo)",
+				suggerimenti: async (text) => {
+					liberi = (await api.libri.cerca({ text, available: true, size: 20 })).content;
+					return liberi.map((l) => ({ value: l.identificativoIsbn, label: l.titolo + ", " + l.autore }));
+				},
 				// se l'ISBN è di un libro disponibile, il titolo si compila da solo
 				oninput: (evento) => {
 					const l = liberi.find((x) => x.identificativoIsbn === evento.target.value.trim());
@@ -367,7 +471,7 @@ function finestraModificaUtente(u) {
 			const c = modificati(nuovi, vecchi);
 			if (!Object.keys(c).length) return;
 			const aggiornato = await api.utenti.modifica(u.email, { name: c.nome, surname: c.cognome, email: c.email });
-			aperto.email = aggiornato.email;
+			aperto.utente = { email: aggiornato.email };
 			avvisa("Utente modificato");
 		},
 	});
@@ -386,14 +490,12 @@ function finestraEliminaUtente(u) {
 	});
 }
 
-$("filtro-utenti").oninput = disegnaUtenti;
-
 $("nuovo-utente").onclick = () => apriFinestra({
 	titolo: "Nuovo utente",
 	campi: CAMPI_UTENTE,
 	pulsante: "Registra",
 	conferma: async (valori) => {
-		aperto.email = (await api.utenti.crea(valori)).email;
+		aperto.utente = { email: (await api.utenti.crea(valori)).email };
 		avvisa("Utente registrato");
 	},
 });

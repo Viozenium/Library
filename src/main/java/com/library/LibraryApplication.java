@@ -25,6 +25,10 @@ import io.swagger.v3.oas.annotations.info.License;
 				)
 		)
 
+//	http://localhost:8080/h2-console/login.jsp
+//	http://localhost:8080/swagger-ui/index.html#/
+//	http://localhost:8080/
+
 @SpringBootApplication
 @EnableCaching
 public class LibraryApplication {

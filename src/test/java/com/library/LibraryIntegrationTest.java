@@ -321,6 +321,89 @@ class LibraryIntegrationTest {
 				.andExpect(jsonPath("$[?(@.email == 'elenco1@test.it')]").isEmpty());
 	}
 
+	// --------------------------------------- RICERCA ---------------------------------------
+
+	private static org.hamcrest.Matcher<Iterable<? extends String>> soloQuesti(String... valori) {
+		return org.hamcrest.Matchers.contains(valori);
+	}
+
+	@Test
+	void ricercaLibri_combinaIFiltri() throws Exception {
+		String isbn = books.createDtoInParam("Ricerca 100% rossa", "Giallo", "Zorzi", "Italiano", 5).getIdentificativoIsbn();
+		books.createDtoInParam("Ricerca 100 verde", "Giallo", "Zorzi", "Inglese", 15);
+		books.createDtoInParam("Ricerca blu", "Saggio", "Zorzini", "Italiano", 25);
+		users.createDtoin("Anna", "Rossi", "ricerca@test.it");
+		users.bookAssignment("ricerca@test.it", "Ricerca 100% rossa", isbn);
+
+		// senza distinguere maiuscole e minuscole, ordinati per titolo
+		mvc.perform(get("/api/books/search").param("author", "ZORZI")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[*].titolo")
+						.value(soloQuesti("Ricerca 100 verde", "Ricerca 100% rossa", "Ricerca blu")))
+				.andExpect(jsonPath("$.page.totalElements").value(3));
+		mvc.perform(get("/api/books/search").param("author", "zorzi").param("type", "giallo").param("language", "ingl"))
+				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca 100 verde")));
+		// i limiti di prezzo sono inclusi
+		mvc.perform(get("/api/books/search").param("author", "zorzi").param("minPrice", "15").param("maxPrice", "25"))
+				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca 100 verde", "Ricerca blu")));
+		mvc.perform(get("/api/books/search").param("author", "zorzi").param("available", "false"))
+				.andExpect(jsonPath("$.content[*].proprietario").value(soloQuesti("ricerca@test.it")));
+		mvc.perform(get("/api/books/search").param("author", "zorzi").param("available", "true"))
+				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca 100 verde", "Ricerca blu")));
+		// % e' un carattere come gli altri
+		mvc.perform(get("/api/books/search").param("title", "100%"))
+				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca 100% rossa")));
+		// la ricerca libera guarda anche l'ISBN; i filtri vuoti non contano
+		mvc.perform(get("/api/books/search").param("text", isbn).param("title", "").param("minPrice", ""))
+				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca 100% rossa")));
+		mvc.perform(get("/api/books/search").param("text", "non esiste")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.content").isEmpty()).andExpect(jsonPath("$.page.totalElements").value(0));
+	}
+
+	@Test
+	void ricercaLibri_paginaEOrdina() throws Exception {
+		for (int i = 1; i <= 5; i++) {
+			books.createDtoInParam("Pagina " + i, "Romanzo", "Paginatore", "Italiano", 10);
+		}
+
+		// con lo stesso prezzo nessun libro si ripete o manca tra una pagina e l'altra
+		String[][] attesi = { { "Pagina 1", "Pagina 2" }, { "Pagina 3", "Pagina 4" }, { "Pagina 5" } };
+		for (int i = 0; i < attesi.length; i++) {
+			mvc.perform(get("/api/books/search").param("author", "paginatore").param("sort", "costo,desc")
+					.param("size", "2").param("page", "" + i))
+					.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti(attesi[i])))
+					.andExpect(jsonPath("$.page.totalPages").value(3));
+		}
+		mvc.perform(get("/api/books/search").param("author", "paginatore").param("sort", "titolo,desc").param("size", "1"))
+				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Pagina 5")));
+
+		mvc.perform(get("/api/books/search").param("size", "5000")).andExpect(jsonPath("$.page.size").value(100));
+		mvc.perform(get("/api/books/search").param("sort", "proprietario")).andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("titolo")));
+		mvc.perform(get("/api/books/search").param("minPrice", "abc")).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void ricercaUtenti_filtraEPagina() throws Exception {
+		users.createDtoin("Anna", "Cercati", "zeta@cerca.it");
+		users.createDtoin("Bruno", "Cercati", "beta@cerca.it");
+		users.createDtoin("Carla", "Altri", "carla@cerca.it");
+		for (String titolo : new String[] { "Cercati uno", "Cercati due" }) {
+			users.bookAssignment("zeta@cerca.it", titolo, creaLibro(titolo));
+		}
+
+		// un utente con due libri conta una volta sola
+		mvc.perform(get("/api/users/search").param("text", "@cerca.it").param("size", "2")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.content[*].name").value(soloQuesti("Carla", "Anna")))
+				.andExpect(jsonPath("$.content[1].booksInPossession.length()").value(2))
+				.andExpect(jsonPath("$.page.totalElements").value(3))
+				.andExpect(jsonPath("$.page.totalPages").value(2));
+		mvc.perform(get("/api/users/search").param("text", "anna cerc"))
+				.andExpect(jsonPath("$.content[*].email").value(soloQuesti("zeta@cerca.it")));
+		mvc.perform(get("/api/users/search").param("cognome", "cercati").param("sort", "email"))
+				.andExpect(jsonPath("$.content[*].name").value(soloQuesti("Bruno", "Anna")));
+		mvc.perform(get("/api/users/search").param("sort", "booksInPossession")).andExpect(status().isBadRequest());
+	}
+
 	@Test
 	void frontend_eServitoDaSpring() throws Exception {
 		mvc.perform(get("/index.html")).andExpect(status().isOk());

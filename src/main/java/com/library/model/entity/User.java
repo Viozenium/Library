@@ -2,6 +2,8 @@ package com.library.model.entity;
 
 import java.util.List;
 
+import org.hibernate.annotations.BatchSize;
+
 import com.fasterxml.jackson.annotation.JsonManagedReference;
 
 import jakarta.persistence.CascadeType;
@@ -33,6 +35,8 @@ public class User {
     private String nome;
     private String cognome;
     private String email;
+    // nelle pagine di utenti i libri si caricano a gruppi, non con una query per utente
+    @BatchSize(size = 100)
     @JsonManagedReference
     @OneToMany(mappedBy = "proprietario", cascade = {CascadeType.PERSIST, CascadeType.MERGE})
     private List<Book> booksInPossession;

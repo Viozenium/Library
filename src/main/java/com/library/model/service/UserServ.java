@@ -1,25 +1,33 @@
 package com.library.model.service;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import com.library.model.dto.UserDtoIn;
 import com.library.model.dto.UserDtoOut;
+import com.library.model.dto.UserFiltro;
 import com.library.model.entity.User;
 import com.library.model.exception.BookNotInPossessionException;
 import com.library.model.exception.MaxBooksException;
+import com.library.model.exception.SortException;
 import com.library.model.exception.UserAlreadyExistException;
 import com.library.model.exception.UserNotFoundException;
 import com.library.model.repo.UserRepository;
 
+import jakarta.persistence.criteria.Predicate;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 
@@ -27,6 +35,9 @@ import lombok.extern.slf4j.Slf4j;
 @EnableCaching
 @Service
 public class UserServ implements UserServImpl {
+
+	/** Campi su cui si possono ordinare i risultati della ricerca. */
+	private static final Set<String> SORT_FIELDS = Set.of("nome", "cognome", "email");
 
 	@Autowired
 	UserRepository userRep;
@@ -297,6 +308,56 @@ public class UserServ implements UserServImpl {
 	public List<UserDtoOut> findAllUsers() {
 
 		return userRep.findAll(Sort.by("cognome", "nome")).stream().map(this::userDtoOut).toList();
+	}
+
+	/**
+	 * Cerca gli utenti con i filtri indicati e restituisce una sola pagina di risultati.
+	 *
+	 * @param filter   filtri della ricerca, tutti facoltativi
+	 * @param pageable pagina, dimensione e ordinamento richiesti
+	 * @return pagina di risultati in formato DTO, vuota se nessuno corrisponde
+	 * @throws SortException se il campo di ordinamento non è ammesso
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Transactional
+	@Override
+	public Page<UserDtoOut> searchUsers(UserFiltro filter, Pageable pageable) {
+
+		return userRep.findAll(matches(filter), SearchUtils.checkSort(pageable, SORT_FIELDS)).map(this::userDtoOut);
+	}
+
+	/**
+	 * Traduce i filtri nelle condizioni della query. I filtri assenti vengono ignorati.
+	 *
+	 * @param filter filtri della ricerca
+	 * @return condizioni che l'utente deve rispettare
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private Specification<User> matches(UserFiltro filter) {
+
+		return (user, query, cb) -> {
+			List<Predicate> conditions = new ArrayList<>();
+
+			if (SearchUtils.isPresent(filter.getText())) {
+				conditions.add(cb.or(
+						SearchUtils.contains(cb,
+								cb.concat(cb.concat(user.get("nome"), " "), user.get("cognome")), filter.getText()),
+						SearchUtils.contains(cb, user.get("email"), filter.getText())));
+			}
+			if (SearchUtils.isPresent(filter.getNome())) {
+				conditions.add(SearchUtils.contains(cb, user.get("nome"), filter.getNome()));
+			}
+			if (SearchUtils.isPresent(filter.getCognome())) {
+				conditions.add(SearchUtils.contains(cb, user.get("cognome"), filter.getCognome()));
+			}
+			if (SearchUtils.isPresent(filter.getEmail())) {
+				conditions.add(SearchUtils.contains(cb, user.get("email"), filter.getEmail()));
+			}
+
+			return cb.and(conditions.toArray(Predicate[]::new));
+		};
 	}
 
 	/**

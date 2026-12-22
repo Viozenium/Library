@@ -35,7 +35,8 @@ const api = {
 	libri: {
 		crea: (parametri) => chiama("POST", "/books/create", { parametri }),
 		creaLista: (json) => chiama("POST", "/books/createList/", { json }),
-		elenco: () => chiama("GET", "/books/all"),
+		cerca: (parametri) => chiama("GET", "/books/search", { parametri }),
+		trova: (title, isbnId) => chiama("GET", "/books/find", { parametri: { title, isbnId } }),
 		elimina: (isbnId) => chiama("DELETE", "/books/remove", { parametri: { isbnId } }),
 		modifica: (isbnId, campi) => chiama("PATCH", "/books/modify/param", { parametri: { isbnId, ...campi } }),
 		// l'unico endpoint che permette di cambiare anche l'ISBN
@@ -43,7 +44,8 @@ const api = {
 	},
 	utenti: {
 		crea: (parametri) => chiama("POST", "/users/create", { parametri }),
-		elenco: () => chiama("GET", "/users/all"),
+		cerca: (parametri) => chiama("GET", "/users/search", { parametri }),
+		trova: (email) => chiama("GET", "/users/find", { parametri: { email } }),
 		elimina: (email) => chiama("DELETE", "/users/delete", { parametri: { email } }),
 		modifica: (email, json) => chiama("PATCH", "/users/modify/json", { parametri: { email }, json }),
 		assegna: (email, bookName, codiceISBN) =>

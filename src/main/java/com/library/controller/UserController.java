@@ -2,7 +2,11 @@ package com.library.controller;
 
 import java.util.List;
 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -14,6 +18,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.library.model.dto.UserDtoIn;
 import com.library.model.dto.UserDtoOut;
+import com.library.model.dto.UserFiltro;
 import com.library.model.service.UserServ;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -38,7 +43,7 @@ public class UserController {
 	 * LOG ATTIVITÀ			<V>
 	 * GESTIONE ERRORI		<V>
 	 * SUPPORTO LINGUA		<X>	// Supporto multilingua nelle risposte
-	 * PAGINAZIONE & FILTRI	<X>	// Lista utenti paginata e filtrabile
+	 * PAGINAZIONE & FILTRI	<V>
 	 * EXPORT PDF			<X>	// Esporta profilo utente in PDF
 	 * VERIFICA ESISTENZA	<V>
 	 * RESET DATI			<X>	// Resetta i dati utente (eccetto email)
@@ -72,6 +77,15 @@ public class UserController {
 	public List<UserDtoOut> findAllUsers() {
 
 		return user.findAllUsers();
+	}
+
+	@Operation(summary = "Cerca utenti", description = "Cerca gli utenti con filtri facoltativi, una pagina alla volta. "
+			+ "Ordinamento: sort=campo,asc oppure sort=campo,desc, con campo tra nome, cognome e email")
+	@GetMapping("/search")
+	public PagedModel<UserDtoOut> searchUsers(@ParameterObject UserFiltro filter,
+			@ParameterObject @PageableDefault(size = 20, sort = { "cognome", "nome" }) Pageable pageable) {
+
+		return new PagedModel<>(user.searchUsers(filter, pageable));
 	}
 
 	@Operation(summary = "Trova una persona", description = "Ricerca una persona tramite Email")

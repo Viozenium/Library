@@ -2,8 +2,12 @@ package com.library.model.service;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 import com.library.model.dto.LibroDtoIn;
 import com.library.model.dto.LibroDtoOut;
+import com.library.model.dto.LibroFiltro;
 import com.library.model.entity.Book;
 import com.library.model.entity.User;
 
@@ -18,6 +22,8 @@ public interface BookServImpl {
 	public LibroDtoOut setUserDto (User user, String title, String isbnId);
 
 	public List<LibroDtoOut> findAllBooks();
+
+	public Page<LibroDtoOut> searchBooks(LibroFiltro filter, Pageable pageable);
 
 	public LibroDtoOut findBook(String title, String isbnId);
 

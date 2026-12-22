@@ -22,12 +22,41 @@
 	<!-- LIBRI -->
 	<section id="sezione-libri">
 		<div class="scaffale" id="scaffale"></div>
+		<nav class="pagine" id="pagine-libri" aria-label="Pagine dei libri"></nav>
 
 		<div class="colonne">
 			<div class="comandi">
 				<h2 id="conteggio-libri">Libri</h2>
-				<label>Cerca per titolo, autore, tipologia o ISBN
-					<input id="filtro-libri" type="search" autocomplete="off"></label>
+				<form class="filtri" id="filtri-libri">
+					<label>Cerca per titolo, autore, tipologia o ISBN
+						<input name="text" type="search" autocomplete="off"></label>
+					<label>Ordina per
+						<select name="sort">
+							<option value="titolo,asc">Titolo</option>
+							<option value="autore,asc">Autore</option>
+							<option value="tipologia,asc">Tipologia</option>
+							<option value="costo,asc">Prezzo, dal più basso</option>
+							<option value="costo,desc">Prezzo, dal più alto</option>
+						</select></label>
+					<details>
+						<summary id="altri-filtri">Altri filtri</summary>
+						<label>Lingua
+							<input name="language" autocomplete="off"></label>
+						<div class="coppia">
+							<label>Prezzo minimo
+								<input name="minPrice" type="number" min="0" step="0.01"></label>
+							<label>Prezzo massimo
+								<input name="maxPrice" type="number" min="0" step="0.01"></label>
+						</div>
+						<label>Stato
+							<select name="available">
+								<option value="">Tutti</option>
+								<option value="true">Disponibili</option>
+								<option value="false">Assegnati</option>
+							</select></label>
+						<button type="reset">Azzera i filtri</button>
+					</details>
+				</form>
 				<div class="azioni">
 					<button type="button" id="nuovo-libro">Nuovo libro</button>
 					<button type="button" id="nuovi-libri">Aggiungi più libri</button>
@@ -42,12 +71,21 @@
 		<div class="colonne">
 			<div class="comandi">
 				<h2 id="conteggio-utenti">Utenti</h2>
-				<label>Cerca per nome o email
-					<input id="filtro-utenti" type="search" autocomplete="off"></label>
+				<form class="filtri" id="filtri-utenti">
+					<label>Cerca per nome o email
+						<input name="text" type="search" autocomplete="off"></label>
+					<label>Ordina per
+						<select name="sort">
+							<option value="cognome,asc">Cognome</option>
+							<option value="nome,asc">Nome</option>
+							<option value="email,asc">Email</option>
+						</select></label>
+				</form>
 				<div class="azioni">
 					<button type="button" id="nuovo-utente">Nuovo utente</button>
 				</div>
 				<div id="elenco-utenti"></div>
+				<nav class="pagine" id="pagine-utenti" aria-label="Pagine degli utenti"></nav>
 			</div>
 			<article id="dettaglio-utente" class="dettaglio"></article>
 		</div>

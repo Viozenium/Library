@@ -1,19 +1,25 @@
 package com.library.model.service;
 
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import com.library.model.dto.LibroDtoIn;
 import com.library.model.dto.LibroDtoOut;
+import com.library.model.dto.LibroFiltro;
 import com.library.model.entity.Book;
 import com.library.model.entity.User;
 import com.library.model.exception.AuthorException;
@@ -23,10 +29,12 @@ import com.library.model.exception.BookNotFoundException;
 import com.library.model.exception.InvalidPriceException;
 import com.library.model.exception.IsbnException;
 import com.library.model.exception.LanguageException;
+import com.library.model.exception.SortException;
 import com.library.model.exception.TitleException;
 import com.library.model.exception.TypeException;
 import com.library.model.repo.BookRepository;
 
+import jakarta.persistence.criteria.Predicate;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
 
@@ -34,6 +42,9 @@ import lombok.extern.slf4j.Slf4j;
 @EnableCaching
 @Service
 public class BookServ implements BookServImpl{
+
+	/** Campi su cui si possono ordinare i risultati della ricerca. */
+	private static final Set<String> SORT_FIELDS = Set.of("titolo", "autore", "tipologia", "linguaggio", "costo");
 
 	@Autowired
 	private BookRepository bookRep;
@@ -375,6 +386,71 @@ public class BookServ implements BookServImpl{
 	public List<LibroDtoOut> findAllBooks() {
 
 		return bookRep.findAll(Sort.by("titolo")).stream().map(this::libroDtoOut).toList();
+	}
+
+	/**
+	 * Cerca i libri con i filtri indicati e restituisce una sola pagina di risultati.
+	 *
+	 * @param filter   filtri della ricerca, tutti facoltativi
+	 * @param pageable pagina, dimensione e ordinamento richiesti
+	 * @return pagina di risultati in formato DTO, vuota se nessuno corrisponde
+	 * @throws SortException se il campo di ordinamento non è ammesso
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Override
+	@Transactional
+	public Page<LibroDtoOut> searchBooks(LibroFiltro filter, Pageable pageable) {
+
+		return bookRep.findAll(matches(filter), SearchUtils.checkSort(pageable, SORT_FIELDS)).map(this::libroDtoOut);
+	}
+
+	/**
+	 * Traduce i filtri nelle condizioni della query. I filtri assenti vengono ignorati.
+	 *
+	 * @param filter filtri della ricerca
+	 * @return condizioni che il libro deve rispettare
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private Specification<Book> matches(LibroFiltro filter) {
+
+		return (book, query, cb) -> {
+			List<Predicate> conditions = new ArrayList<>();
+
+			if (SearchUtils.isPresent(filter.getText())) {
+				conditions.add(cb.or(
+						SearchUtils.contains(cb, book.get("titolo"), filter.getText()),
+						SearchUtils.contains(cb, book.get("autore"), filter.getText()),
+						SearchUtils.contains(cb, book.get("tipologia"), filter.getText()),
+						SearchUtils.contains(cb, book.get("identificativoIsbn"), filter.getText())));
+			}
+			if (SearchUtils.isPresent(filter.getTitle())) {
+				conditions.add(SearchUtils.contains(cb, book.get("titolo"), filter.getTitle()));
+			}
+			if (SearchUtils.isPresent(filter.getType())) {
+				conditions.add(SearchUtils.contains(cb, book.get("tipologia"), filter.getType()));
+			}
+			if (SearchUtils.isPresent(filter.getAuthor())) {
+				conditions.add(SearchUtils.contains(cb, book.get("autore"), filter.getAuthor()));
+			}
+			if (SearchUtils.isPresent(filter.getLanguage())) {
+				conditions.add(SearchUtils.contains(cb, book.get("linguaggio"), filter.getLanguage()));
+			}
+			if (filter.getMinPrice() != null) {
+				conditions.add(cb.ge(book.get("costo"), filter.getMinPrice()));
+			}
+			if (filter.getMaxPrice() != null) {
+				conditions.add(cb.le(book.get("costo"), filter.getMaxPrice()));
+			}
+			if (filter.getAvailable() != null) {
+				conditions.add(filter.getAvailable()
+						? cb.isNull(book.get("proprietario"))
+						: cb.isNotNull(book.get("proprietario")));
+			}
+
+			return cb.and(conditions.toArray(Predicate[]::new));
+		};
 	}
 
 	/**

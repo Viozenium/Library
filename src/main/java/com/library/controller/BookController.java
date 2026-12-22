@@ -2,7 +2,11 @@ package com.library.controller;
 
 import java.util.List;
 
+import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
+import org.springframework.data.web.PagedModel;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -15,6 +19,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.library.model.dto.LibroDtoIn;
 import com.library.model.dto.LibroDtoOut;
+import com.library.model.dto.LibroFiltro;
 import com.library.model.service.BookServ;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -32,8 +37,8 @@ public class BookController {
 	 *	DELETE				<V>
 	 * OPERAZIONI BATCH		<X>	// Inserimento/rimozione multipla
 	 * FILE READING			<X>	// Import/export CSV/Excel/PDF
-	 * PAGINAZIONE & SORT	<X>	// Gestione risultati in modo scalabile
-	 * RICERCA AVANZATA		<X>	// Filtro per titolo, autore, prezzo, lingua, tipo
+	 * PAGINAZIONE & SORT	<V>
+	 * RICERCA AVANZATA		<V>
 	 * VALIDAZIONE INPUT	<V>
 	 * STATISTICHE			<X>	// Totali, medie, libri per autore (o altro?).
 	 * LOG ATTIVITÀ			<V>
@@ -64,6 +69,15 @@ public class BookController {
 	public List<LibroDtoOut> findAllBooks() {
 
 		return serv.findAllBooks();
+	}
+
+	@Operation(summary = "Cerca libri", description = "Cerca i libri con filtri facoltativi, una pagina alla volta. "
+			+ "Ordinamento: sort=campo,asc oppure sort=campo,desc, con campo tra titolo, autore, tipologia, linguaggio e costo")
+	@GetMapping("/search")
+	public PagedModel<LibroDtoOut> searchBooks(@ParameterObject LibroFiltro filter,
+			@ParameterObject @PageableDefault(size = 20, sort = "titolo") Pageable pageable) {
+
+		return new PagedModel<>(serv.searchBooks(filter, pageable));
 	}
 
 	@Operation(summary = "Trova libro", description = "Trova il libro con gli stessi campi inseriti")

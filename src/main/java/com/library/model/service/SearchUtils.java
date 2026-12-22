@@ -1,0 +1,81 @@
+package com.library.model.service;
+
+import java.util.Locale;
+import java.util.Set;
+
+import org.springframework.data.domain.PageRequest;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
+
+import com.library.model.exception.SortException;
+
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Predicate;
+
+/**
+ * Funzioni comuni alle ricerche di libri e utenti.
+ *
+ * @author Viozenium
+ * @version 1.0.0
+ */
+final class SearchUtils {
+
+	private SearchUtils() {
+	}
+
+	/**
+	 * Vero se il filtro contiene un testo da cercare.
+	 *
+	 * @param text valore del filtro
+	 * @return false se il filtro è assente o vuoto
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	static boolean isPresent(String text) {
+
+		return text != null && !text.isBlank();
+	}
+
+	/**
+	 * Condizione "il campo contiene il testo", senza distinguere maiuscole e minuscole.
+	 * I caratteri % e _ vengono cercati come testo normale.
+	 *
+	 * @param cb    costruttore delle condizioni
+	 * @param field campo in cui cercare
+	 * @param text  testo da cercare
+	 * @return condizione da usare nella query
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	static Predicate contains(CriteriaBuilder cb, Expression<String> field, String text) {
+		String escaped = text.trim().toLowerCase(Locale.ROOT)
+				.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
+
+		return cb.like(cb.lower(field), "%" + escaped + "%", '\\');
+	}
+
+	/**
+	 * Controlla i campi di ordinamento e aggiunge l'id come ultimo criterio:
+	 * così gli elementi con lo stesso valore non si ripetono tra una pagina e l'altra.
+	 *
+	 * @param pageable pagina richiesta
+	 * @param allowed  campi su cui si può ordinare
+	 * @return pagina con l'ordinamento completo
+	 * @throws SortException se il campo di ordinamento non è ammesso
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	static Pageable checkSort(Pageable pageable, Set<String> allowed) {
+		for (Sort.Order order : pageable.getSort()) {
+			if (!allowed.contains(order.getProperty())) {
+				throw new SortException("Non si può ordinare per: " + order.getProperty()
+						+ ". Campi ammessi: " + String.join(", ", allowed.stream().sorted().toList()));
+			}
+		}
+
+		return PageRequest.of(pageable.getPageNumber(), pageable.getPageSize(),
+				pageable.getSort().and(Sort.by("id")));
+	}
+
+}
