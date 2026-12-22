@@ -294,4 +294,37 @@ class LibraryIntegrationTest {
 		mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
 	}
 
+	@Test
+	void elenchi_mostranoLibriEUtentiAggiornati() throws Exception {
+		String isbn = creaLibro("Elenco beta");
+		creaLibro("Elenco alfa");
+		creaLibro("Elenco gamma");
+		users.createDtoin("Anna", "Elenco", "elenco1@test.it");
+		users.createDtoin("Bea", "Elenco", "elenco2@test.it");
+		users.bookAssignment("elenco1@test.it", "Elenco beta", isbn);
+		users.bookAssignment("elenco1@test.it", "Elenco gamma",
+				bookRep.findAll().stream().filter(b -> b.getTitolo().equals("Elenco gamma")).findFirst().orElseThrow()
+						.getIdentificativoIsbn());
+
+		mvc.perform(get("/api/books/all")).andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@.titolo =~ /Elenco .*/)].titolo")
+						.value(org.hamcrest.Matchers.contains("Elenco alfa", "Elenco beta", "Elenco gamma")))
+				.andExpect(jsonPath("$[?(@.titolo == 'Elenco beta')].proprietario").value("elenco1@test.it"));
+		// un utente con due libri compare una volta sola
+		mvc.perform(get("/api/users/all")).andExpect(status().isOk())
+				.andExpect(jsonPath("$[?(@.surname == 'Elenco')].email")
+						.value(org.hamcrest.Matchers.contains("elenco1@test.it", "elenco2@test.it")))
+				.andExpect(jsonPath("$[?(@.email == 'elenco1@test.it')].booksInPossession.length()").value(2));
+
+		users.removeUser("elenco1@test.it");
+		mvc.perform(get("/api/users/all"))
+				.andExpect(jsonPath("$[?(@.email == 'elenco1@test.it')]").isEmpty());
+	}
+
+	@Test
+	void frontend_eServitoDaSpring() throws Exception {
+		mvc.perform(get("/index.html")).andExpect(status().isOk());
+		mvc.perform(get("/app.js")).andExpect(status().isOk());
+	}
+
 }

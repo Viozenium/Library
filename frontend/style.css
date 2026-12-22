@@ -1,0 +1,159 @@
+:root {
+	color-scheme: light dark;
+	--fondo: light-dark(#ffffff, #1b1315);
+	--testo: light-dark(#26171b, #f4eaec);
+	--tenue: light-dark(#6f5a60, #b9a5aa);
+	--bordo: light-dark(#d9cbcf, #4a363c);
+	--bordeaux: #6b1a2e;
+	--accento: light-dark(#6b1a2e, #f0a3b4);
+	--su-accento: light-dark(#ffffff, #32101a);
+	--parete: light-dark(#f3e3e6, #2a1b1f);
+	--legno: light-dark(#8a5a3c, #5f3d28);
+	--rosso: light-dark(#b3261e, #ff9d94);
+	--titoli: Georgia, "Times New Roman", serif;
+}
+
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+
+body {
+	margin: 0;
+	background: var(--fondo);
+	color: var(--testo);
+	font: 16px/1.5 system-ui, "Segoe UI", sans-serif;
+}
+
+h1, h2, h3 { margin: 0; line-height: 1.15; }
+h1, h2 { font-family: var(--titoli); }
+h2 { font-size: 1.4rem; overflow-wrap: anywhere; }
+h3 { font-size: 1rem; }
+
+/* Intestazione */
+header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px 28px;
+	padding: 14px max(5vw, 16px);
+	background: var(--bordeaux);
+	color: #fff;
+}
+h1 { font-size: 2rem; }
+nav { display: flex; gap: 4px; }
+header a { color: #fff; padding: 10px 14px; border-radius: 6px; text-decoration: none; }
+header a:hover { background: #ffffff26; }
+header a[aria-current] { background: #fff; color: var(--bordeaux); }
+.swagger { margin-left: auto; text-decoration: underline; }
+
+/* Scaffale */
+.scaffale {
+	display: flex;
+	align-items: flex-end;
+	gap: 3px;
+	height: 230px;
+	padding: 20px max(5vw, 16px) 0;
+	overflow-x: auto;
+	background: var(--parete);
+	border-bottom: 14px solid var(--legno);
+}
+.scaffale p { margin: auto 0; max-width: 34ch; font: 1.3rem/1.35 var(--titoli); }
+.dorso {
+	flex: none;
+	width: 46px;
+	height: 190px;
+	padding: 14px 0;
+	border: 0;
+	border-radius: 4px 4px 0 0;
+	box-shadow: inset 5px 0 #ffffff24, inset -5px 0 #0000002e;
+	writing-mode: vertical-rl;
+	font-family: var(--titoli);
+}
+.dorso:nth-child(3n) { height: 174px; width: 52px; }
+.dorso:nth-child(4n) { height: 200px; }
+.dorso:hover, .dorso[aria-current] { translate: 0 -8px; }
+.riga[aria-current] { border-color: var(--accento); background: var(--parete); }
+.dorso span { display: block; max-height: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+.copertina-0 { background: #1f4e79; color: #fff; }
+.copertina-1 { background: #8c2f39; color: #fff; }
+.copertina-2 { background: #e0b040; color: #2b1d00; }
+.copertina-3 { background: #2f5d50; color: #fff; }
+.copertina-4 { background: #56386b; color: #fff; }
+.copertina-5 { background: #c4562f; color: #fff; }
+
+/* Contenuto */
+.colonne {
+	display: grid;
+	grid-template-columns: minmax(0, 300px) minmax(0, 1fr);
+	gap: 32px 56px;
+	max-width: 1180px;
+	padding: 36px max(5vw, 16px) 80px;
+}
+.comandi { display: grid; gap: 20px; align-content: start; }
+form, #finestra-campi, fieldset { display: grid; gap: 14px; }
+fieldset { margin: 0; padding: 0; border: 0; }
+fieldset + fieldset { padding-top: 18px; border-top: 1px solid var(--bordo); }
+label { display: grid; gap: 4px; font-size: .95rem; }
+
+input, button { font: inherit; min-height: 44px; border-radius: 6px; }
+input { width: 100%; padding: 8px 12px; border: 1px solid var(--tenue); background: var(--fondo); color: inherit; }
+button { padding: 8px 18px; border: 1px solid var(--bordo); background: none; color: inherit; cursor: pointer; }
+button:hover { border-color: currentColor; }
+button:disabled { opacity: .5; cursor: wait; }
+:focus-visible { outline: 3px solid #d98a2b; outline-offset: 2px; }
+.pericolo { color: var(--rosso); }
+.principale { background: var(--accento); border-color: var(--accento); color: var(--su-accento); }
+.principale.pericolo { background: var(--rosso); border-color: var(--rosso); }
+.azioni { display: flex; flex-wrap: wrap; gap: 10px; }
+.collegamento { min-height: 0; padding: 0; border: 0; color: var(--accento); text-decoration: underline; text-align: left; overflow-wrap: anywhere; }
+.riga { display: grid; width: 100%; margin-top: 8px; text-align: left; }
+.riga span { color: var(--tenue); font-size: .9rem; overflow-wrap: anywhere; }
+
+/* Dettaglio */
+.dettaglio { display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
+.vuoto { margin: 0; color: var(--tenue); font-size: 1.1rem; max-width: 40ch; }
+.copertina {
+	flex: none;
+	display: flex;
+	flex-direction: column;
+	justify-content: space-between;
+	width: 210px;
+	height: 300px;
+	padding: 26px 18px 22px 32px;
+	border-radius: 4px 8px 8px 4px;
+	box-shadow: inset 14px 0 #00000030, 8px 10px 0 var(--parete);
+	font-family: var(--titoli);
+	overflow: hidden;
+}
+.copertina strong { font-size: 1.5rem; line-height: 1.15; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 6; overflow: hidden; }
+.copertina span { overflow-wrap: anywhere; }
+.scheda { flex: 1 1 300px; display: grid; gap: 20px; }
+.scheda > h2 { font-size: 2rem; }
+dl { margin: 0; }
+dl div { display: grid; grid-template-columns: 100px minmax(0, 1fr); padding: 8px 0; border-bottom: 1px solid var(--bordo); }
+dt { color: var(--tenue); }
+dd { margin: 0; overflow-wrap: anywhere; }
+
+.tessera > p { margin: -12px 0 0; color: var(--tenue); overflow-wrap: anywhere; }
+ol { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--bordo); }
+li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 60px; border-bottom: 1px solid var(--bordo); }
+li span, .libero { color: var(--tenue); }
+
+/* Finestra e avvisi */
+dialog { width: min(460px, calc(100vw - 32px)); padding: 26px; border: 0; border-radius: 10px; background: var(--fondo); color: inherit; }
+dialog::backdrop { background: #1b0a0fa6; }
+dialog p { margin: 0; }
+dialog p:empty { display: none; }
+p.errore { color: var(--rosso); }
+#avviso { position: fixed; left: 50%; bottom: 20px; translate: -50% 0; margin: 0; padding: 12px 20px; width: max-content; max-width: calc(100vw - 32px); border-radius: 6px; background: #26171b; color: #fff; border: 1px solid #ffffff40; }
+#avviso.errore { background: #a3211a; color: #fff; }
+
+@media (max-width: 760px) {
+	.colonne { grid-template-columns: minmax(0, 1fr); }
+	.scaffale { height: 215px; padding-top: 10px; }
+	.dettaglio { order: -1; }
+	.copertina { width: 150px; height: 214px; padding: 18px 12px 16px 26px; }
+	.copertina strong { font-size: 1.1rem; }
+	li { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0; }
+	li span { grid-row: 2; }
+}

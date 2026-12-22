@@ -1,5 +1,6 @@
 package com.library.model.service;
 
+import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -7,6 +8,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import com.library.model.dto.UserDtoIn;
@@ -280,6 +282,21 @@ public class UserServ implements UserServImpl {
 
 		log.info("Utente dto: " + dto.toString());
 		return dto;
+	}
+
+	/**
+	 * Restituisce tutti gli utenti registrati con i libri in loro possesso,
+	 * ordinati per cognome e nome.
+	 *
+	 * @return lista degli utenti in formato DTO, vuota se non ce ne sono
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Transactional
+	@Override
+	public List<UserDtoOut> findAllUsers() {
+
+		return userRep.findAll(Sort.by("cognome", "nome")).stream().map(this::userDtoOut).toList();
 	}
 
 	/**

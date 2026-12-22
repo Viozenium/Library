@@ -1,5 +1,11 @@
 # Library
 
+## Architettura / Architecture
+
+![Schema dell'architettura di Library](docs/library-architettura.png)
+
+---
+
 ## Italiano
 
 Il seguente progetto è puramente a scopo illustrativo.  

@@ -1,0 +1,53 @@
+/*
+ * Chiamate alle API di Library.
+ * Ogni funzione corrisponde a un endpoint di BookController o UserController.
+ */
+
+/** Esegue la richiesta. In caso di errore lancia il messaggio inviato dal server. */
+async function chiama(metodo, percorso, { parametri, json } = {}) {
+	const query = parametri ? "?" + new URLSearchParams(parametri) : "";
+	const opzioni = { method: metodo };
+	if (json !== undefined) {
+		opzioni.headers = { "Content-Type": "application/json" };
+		opzioni.body = JSON.stringify(json);
+	}
+
+	let risposta;
+	try {
+		risposta = await fetch("/api" + percorso + query, opzioni);
+	} catch {
+		throw new Error("Il server non risponde. Controlla che l'applicazione sia avviata.");
+	}
+
+	const testo = await risposta.text();
+	const isJson = (risposta.headers.get("Content-Type") || "").includes("json");
+	const corpo = isJson && testo ? JSON.parse(testo) : testo;
+
+	if (!risposta.ok) {
+		const errore = new Error(corpo?.detail || "Errore del server (" + risposta.status + ")");
+		errore.stato = risposta.status;
+		throw errore;
+	}
+	return corpo;
+}
+
+const api = {
+	libri: {
+		crea: (parametri) => chiama("POST", "/books/create", { parametri }),
+		creaLista: (json) => chiama("POST", "/books/createList/", { json }),
+		elenco: () => chiama("GET", "/books/all"),
+		elimina: (isbnId) => chiama("DELETE", "/books/remove", { parametri: { isbnId } }),
+		modifica: (isbnId, campi) => chiama("PATCH", "/books/modify/param", { parametri: { isbnId, ...campi } }),
+		// l'unico endpoint che permette di cambiare anche l'ISBN
+		modificaJson: (isbnId, json) => chiama("PATCH", "/books/modify/" + encodeURIComponent(isbnId), { json }),
+	},
+	utenti: {
+		crea: (parametri) => chiama("POST", "/users/create", { parametri }),
+		elenco: () => chiama("GET", "/users/all"),
+		elimina: (email) => chiama("DELETE", "/users/delete", { parametri: { email } }),
+		modifica: (email, json) => chiama("PATCH", "/users/modify/json", { parametri: { email }, json }),
+		assegna: (email, bookName, codiceISBN) =>
+			chiama("PATCH", "/users/buy", { parametri: { email, bookName, codiceISBN } }),
+		restituisci: (email, nomeLibro) => chiama("PATCH", "/users/remove", { parametri: { email, nomeLibro } }),
+	},
+};

@@ -1,5 +1,7 @@
 package com.library.controller;
 
+import java.util.List;
+
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -63,6 +65,13 @@ public class UserController {
 
 		return user.bookAssignment(email, bookName, codiceISBN);
 
+	}
+
+	@Operation(summary = "Elenco utenti", description = "Restituisce tutti gli utenti con i loro libri, ordinati per cognome e nome")
+	@GetMapping("/all")
+	public List<UserDtoOut> findAllUsers() {
+
+		return user.findAllUsers();
 	}
 
 	@Operation(summary = "Trova una persona", description = "Ricerca una persona tramite Email")

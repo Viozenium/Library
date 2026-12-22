@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.cache.annotation.EnableCaching;
+import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
 
 import com.library.model.dto.LibroDtoIn;
@@ -361,6 +362,20 @@ public class BookServ implements BookServImpl{
 	}
 
 // ----------------------------------------------------- DTO OUT ----------------------------------------------------------
+
+	/**
+	 * Restituisce tutti i libri presenti nel sistema, ordinati per titolo.
+	 *
+	 * @return lista dei libri in formato DTO, vuota se non ce ne sono
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Override
+	@Transactional
+	public List<LibroDtoOut> findAllBooks() {
+
+		return bookRep.findAll(Sort.by("titolo")).stream().map(this::libroDtoOut).toList();
+	}
 
 	/**
 	 * Cerca un libro e lo restituisce in formato DTO, utilizzando caching.

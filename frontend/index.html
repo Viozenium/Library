@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Library</title>
+	<link rel="icon" href="data:,">
+	<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<header>
+	<h1>Library</h1>
+	<nav aria-label="Sezioni">
+		<a href="#libri">Libri</a>
+		<a href="#utenti">Utenti</a>
+	</nav>
+	<a class="swagger" href="/swagger-ui/index.html" target="_blank" rel="noopener">Apri Swagger</a>
+</header>
+
+<main>
+	<!-- LIBRI -->
+	<section id="sezione-libri">
+		<div class="scaffale" id="scaffale"></div>
+
+		<div class="colonne">
+			<div class="comandi">
+				<h2 id="conteggio-libri">Libri</h2>
+				<label>Cerca per titolo, autore, tipologia o ISBN
+					<input id="filtro-libri" type="search" autocomplete="off"></label>
+				<div class="azioni">
+					<button type="button" id="nuovo-libro">Nuovo libro</button>
+					<button type="button" id="nuovi-libri">Aggiungi più libri</button>
+				</div>
+			</div>
+			<article id="dettaglio-libro" class="dettaglio"></article>
+		</div>
+	</section>
+
+	<!-- UTENTI -->
+	<section id="sezione-utenti" hidden>
+		<div class="colonne">
+			<div class="comandi">
+				<h2 id="conteggio-utenti">Utenti</h2>
+				<label>Cerca per nome o email
+					<input id="filtro-utenti" type="search" autocomplete="off"></label>
+				<div class="azioni">
+					<button type="button" id="nuovo-utente">Nuovo utente</button>
+				</div>
+				<div id="elenco-utenti"></div>
+			</div>
+			<article id="dettaglio-utente" class="dettaglio"></article>
+		</div>
+	</section>
+</main>
+
+<!-- Finestra usata per tutti i moduli e le conferme -->
+<dialog id="finestra" aria-labelledby="finestra-titolo">
+	<form id="finestra-form">
+		<h2 id="finestra-titolo"></h2>
+		<p id="finestra-testo"></p>
+		<div id="finestra-campi"></div>
+		<button type="button" id="finestra-aggiungi">Aggiungi un altro libro</button>
+		<p id="finestra-errore" class="errore" role="alert"></p>
+		<div class="azioni">
+			<button class="principale" id="finestra-conferma"></button>
+			<button type="button" id="finestra-annulla">Annulla</button>
+		</div>
+	</form>
+</dialog>
+
+<p id="avviso" role="status" hidden></p>
+
+<script src="api.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

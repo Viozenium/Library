@@ -1,5 +1,7 @@
 package com.library.model.service;
 
+import java.util.List;
+
 import com.library.model.dto.UserDtoIn;
 import com.library.model.dto.UserDtoOut;
 
@@ -14,6 +16,8 @@ public interface UserServImpl {
 	public UserDtoOut modifyUserParams(String name, String surname, String email);
 
 	public UserDtoOut modifyUserJson(String email, UserDtoIn uDtoIn);
+
+	public List<UserDtoOut> findAllUsers();
 
 	public UserDtoOut findUser(String email);
 

@@ -1,5 +1,9 @@
 package com.library.model.repo;
 
+import java.util.List;
+
+import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -8,6 +12,11 @@ import com.library.model.entity.User;
 @Repository
 public interface UserRepository extends JpaRepository<User, Long> {
 	
+	// carica i libri in possesso con una sola query
+	@Override
+	@EntityGraph(attributePaths = "booksInPossession")
+	List<User> findAll(Sort sort);
+
 	public User findByEmail(String email);
 	
 	boolean existsByEmail(String email);

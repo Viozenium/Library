@@ -17,6 +17,8 @@ public interface BookServImpl {
 	
 	public LibroDtoOut setUserDto (User user, String title, String isbnId);
 
+	public List<LibroDtoOut> findAllBooks();
+
 	public LibroDtoOut findBook(String title, String isbnId);
 
 	public LibroDtoOut modifyBookJson(String isbnId, LibroDtoIn updatedBook);

@@ -59,6 +59,13 @@ public class BookController {
 		return "Creazione effettuata";
 	}
 	
+	@Operation(summary = "Elenco libri", description = "Restituisce tutti i libri, ordinati per titolo")
+	@GetMapping("/all")
+	public List<LibroDtoOut> findAllBooks() {
+
+		return serv.findAllBooks();
+	}
+
 	@Operation(summary = "Trova libro", description = "Trova il libro con gli stessi campi inseriti")
 	@GetMapping("/find")
 	public LibroDtoOut findBook(@RequestParam String title, @RequestParam String isbnId) {
