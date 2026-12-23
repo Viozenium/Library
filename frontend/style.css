@@ -166,6 +166,11 @@ li span, .libero { color: var(--tenue); }
 dialog { width: min(460px, calc(100vw - 32px)); padding: 26px; border: 0; border-radius: 10px; background: var(--fondo); color: inherit; }
 dialog::backdrop { background: #1b0a0fa6; }
 dialog p { margin: 0; }
+.scelte { max-height: 45vh; overflow-y: auto; gap: 0; }
+.scelte label { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; align-items: center; padding: 8px 4px; border-bottom: 1px solid var(--bordo); cursor: pointer; }
+.scelte input { width: 20px; min-height: 28px; margin: 0; grid-row: span 2; accent-color: var(--accento); }
+.scelte span { overflow-wrap: anywhere; }
+.scelte .nota { color: var(--tenue); font-size: .9rem; }
 dialog p:empty { display: none; }
 p.errore { color: var(--rosso); }
 #avviso { position: fixed; left: 50%; bottom: 20px; translate: -50% 0; margin: 0; padding: 12px 20px; width: max-content; max-width: calc(100vw - 32px); border-radius: 6px; background: #26171b; color: #fff; border: 1px solid #ffffff40; }

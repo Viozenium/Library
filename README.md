@@ -18,7 +18,7 @@ Inoltre, i principali obiettivi del progetto sono i seguenti:
 ### Book:
 - CRUD (CREATE - READ - UPDATE - DELETE)  
 - Operazioni batch  
-- File reading  
+- Export CSV  
 - Paginazione & sort  
 - Ricerca avanzata  
 - Validazione input  
@@ -30,13 +30,12 @@ Inoltre, i principali obiettivi del progetto sono i seguenti:
 ### User:
 - CRUD (CREATE - READ - UPDATE - DELETE)  
 - Operazioni batch  
-- File reading  
+- Export CSV  
 - Validazione input  
 - Log attività  
 - Gestione errori  
 - Supporto lingua  
 - Paginazione & filtri  
-- Export PDF  
 - Verifica esistenza  
 - Reset dati  
 - Audit trail  
@@ -60,7 +59,7 @@ Furthermore, the main goals of the project are the following:
 ### Book:
 - CRUD (CREATE - READ - UPDATE - DELETE)  
 - Batch operations  
-- File reading  
+- CSV export  
 - Pagination & sorting  
 - Advanced search  
 - Input validation  
@@ -72,13 +71,12 @@ Furthermore, the main goals of the project are the following:
 ### User:
 - CRUD (CREATE - READ - UPDATE - DELETE)  
 - Batch operations  
-- File reading  
+- CSV export  
 - Input validation  
 - Activity logging  
 - Error handling  
 - Language support  
 - Pagination & filtering  
-- PDF export  
 - Existence verification  
 - Data reset  
 - Audit trail  

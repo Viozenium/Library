@@ -12,6 +12,8 @@ import com.library.model.dto.UserFiltro;
 public interface UserServImpl {
 	
 	public String removeUser(String email);
+
+	public int removeUsers(List<String> emails);
 	
 	public UserDtoOut bookAssignment(String email, String title, String isbn);
 	
@@ -28,5 +30,7 @@ public interface UserServImpl {
 	public UserDtoOut findUser(String email);
 
 	public UserDtoIn createDtoin(String name, String surname, String email);
+
+	public int createListUserJson(List<UserDtoIn> newUsers);
 
 }

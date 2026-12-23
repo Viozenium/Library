@@ -14,6 +14,8 @@ import com.library.model.entity.User;
 public interface BookServImpl {
 
 	public void deleteBook(String isbn);
+
+	public int deleteBooks(List<String> isbnList);
 	
 	public void createListBookJson(List<LibroDtoIn> newBooks);
 	

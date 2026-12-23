@@ -1,9 +1,11 @@
 package com.library.model.service;
 
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
@@ -24,6 +26,7 @@ import com.library.model.exception.BookNotInPossessionException;
 import com.library.model.exception.MaxBooksException;
 import com.library.model.exception.SortException;
 import com.library.model.exception.UserAlreadyExistException;
+import com.library.model.exception.UserDataException;
 import com.library.model.exception.UserNotFoundException;
 import com.library.model.repo.UserRepository;
 
@@ -38,6 +41,9 @@ public class UserServ implements UserServImpl {
 
 	/** Campi su cui si possono ordinare i risultati della ricerca. */
 	private static final Set<String> SORT_FIELDS = Set.of("nome", "cognome", "email");
+
+	/** Formato minimo di un'email: nome@dominio.estensione, senza spazi. */
+	private static final Pattern EMAIL = Pattern.compile("[^@\\s]+@[^@\\s.]+(\\.[^@\\s.]+)+");
 
 	@Autowired
 	UserRepository userRep;
@@ -120,6 +126,79 @@ public class UserServ implements UserServImpl {
 		userRep.delete(u);
 		log.info("Utente con email: " + email + " rimosso");
 		return "Utente con email: " + email + " rimosso";
+	}
+
+	/**
+	 * Rimuove più utenti in una sola operazione; i loro libri tornano disponibili.
+	 * Un'email ripetuta conta una volta sola. Se un utente non esiste non ne viene
+	 * rimosso nessuno e l'errore indica quale.
+	 *
+	 * @param emails email degli utenti da rimuovere
+	 * @return numero di utenti rimossi
+	 * @throws UserNotFoundException se un utente non è registrato
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Transactional
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
+	@Override
+	public int removeUsers(List<String> emails) {
+
+		Set<String> unique = new LinkedHashSet<>(emails);
+		unique.forEach(this::removeUser);
+		return unique.size();
+	}
+
+	/**
+	 * Controlla che i dati di un nuovo utente siano presenti e che l'email sia valida.
+	 *
+	 * @param name    il nome dell'utente
+	 * @param surname il cognome dell'utente
+	 * @param email   l'email dell'utente
+	 * @throws UserDataException se un dato manca o l'email non è valida
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private void validateUser(String name, String surname, String email) {
+
+		if (name == null || name.isBlank()) {
+			log.error("Il nome inserito non è valido: " + name);
+			throw new UserDataException("Il nome non può essere vuoto");
+		}
+		if (surname == null || surname.isBlank()) {
+			log.error("Il cognome inserito non è valido: " + surname);
+			throw new UserDataException("Il cognome non può essere vuoto");
+		}
+		validateEmail(email);
+	}
+
+	/**
+	 * Controlla il formato di un'email.
+	 *
+	 * @param email email da controllare
+	 * @throws UserDataException se l'email manca o non è valida
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private void validateEmail(String email) {
+
+		if (email == null || !EMAIL.matcher(email).matches()) {
+			log.error("L'email inserita non è valida: " + email);
+			throw new UserDataException("L'email non è valida, deve essere del tipo nome@dominio.it");
+		}
+	}
+
+	/**
+	 * Toglie gli spazi all'inizio e alla fine di un testo.
+	 *
+	 * @param text testo da pulire (può essere null)
+	 * @return testo senza spazi ai bordi, null se assente
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private String clean(String text) {
+
+		return text == null ? null : text.strip();
 	}
 
 // ----------------------------------------------------- USERDTOOUT -------------------------------------------------------
@@ -229,8 +308,9 @@ public class UserServ implements UserServImpl {
 	 * @throws UserNotFoundException se l'utente non è presente nel sistema con
 	 *                               l'email fornita
 	 * @throws UserAlreadyExistException se la nuova email è già usata da un altro utente
+	 * @throws UserDataException se la nuova email non è valida
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
@@ -240,6 +320,9 @@ public class UserServ implements UserServImpl {
 		User user = finder(email);
 
 		String newEmail = uDtoIn.getEmail();
+		if (newEmail != null && !newEmail.equals(user.getEmail())) {
+			validateEmail(newEmail);
+		}
 		if (newEmail != null && !newEmail.equals(user.getEmail()) && userRep.existsByEmail(newEmail)) {
 			log.error("Email " + newEmail + " già registrata nel sistema");
 			throw new UserAlreadyExistException("Email già registrata.");
@@ -388,7 +471,7 @@ public class UserServ implements UserServImpl {
 	 * Crea un nuovo utente nel sistema e restituisce un oggetto {@code UserDtoIn}
 	 * con i dati forniti.
 	 * <p>
-	 * L'operazione viene eseguita solo se l'email non è già registrata.
+	 * L'operazione viene eseguita solo se i dati sono validi e l'email non è già registrata.
 	 * </p>
 	 *
 	 * @param name    il nome dell'utente
@@ -397,16 +480,55 @@ public class UserServ implements UserServImpl {
 	 * @return l'oggetto {@code UserDtoIn} creato
 	 * @throws UserAlreadyExistException se l'email è già presente nel sistema
 	 *                                   utenti
+	 * @throws UserDataException se un dato manca o l'email non è valida
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Override
 	public UserDtoIn createDtoin(String name, String surname, String email) {
-		
+
+		name = clean(name);
+		surname = clean(surname);
+		email = clean(email);
+		validateUser(name, surname, email);
+
 		UserDtoIn u = UserDtoIn.builder().name(name).surname(surname).email(email).build();
 		createUser(name, surname, email);
 		log.info("Utente DTO creato");
 		return u;
+	}
+
+	/**
+	 * Registra più utenti in una sola operazione.
+	 * Se un utente non è valido non ne viene salvato nessuno e l'errore indica quale correggere.
+	 *
+	 * @param newUsers utenti da registrare
+	 * @return numero di utenti registrati
+	 * @throws UserDataException se un utente contiene dati non validi
+	 * @throws UserAlreadyExistException se un'email è già registrata o ripetuta nella lista
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Override
+	@Transactional
+	public int createListUserJson(List<UserDtoIn> newUsers) {
+
+		int position = 0;
+		for (UserDtoIn newUser : newUsers) {
+			position++;
+			if (newUser == null) {
+				throw new UserDataException("Utente n. " + position + ": dati mancanti");
+			}
+			String which = "Utente n. " + position + " («" + newUser.getEmail() + "»): ";
+			try {
+				createDtoin(newUser.getName(), newUser.getSurname(), newUser.getEmail());
+			} catch (UserAlreadyExistException e) {
+				throw new UserAlreadyExistException(which + e.getMessage(), e);
+			} catch (UserDataException e) {
+				throw new UserDataException(which + e.getMessage(), e);
+			}
+		}
+		return newUsers.size();
 	}
 
 }

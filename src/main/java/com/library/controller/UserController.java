@@ -22,6 +22,8 @@ import com.library.model.dto.UserFiltro;
 import com.library.model.service.UserServ;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
@@ -37,19 +39,18 @@ public class UserController {
 	 *	READ				<V>
 	 *	UPDATE				<V>
 	 *	DELETE				<V>
-	 * OPERAZIONI BATCH		<X>	// Inserimento/rimozione multipla
-	 * FILE READING			<X>	// Import/export CSV/Excel/PDF
+	 * OPERAZIONI BATCH		<V>
+	 * EXPORT CSV			<X>	// Esporta gli utenti in CSV
 	 * VALIDAZIONE INPUT	<V>
 	 * LOG ATTIVITÀ			<V>
 	 * GESTIONE ERRORI		<V>
 	 * SUPPORTO LINGUA		<X>	// Supporto multilingua nelle risposte
 	 * PAGINAZIONE & FILTRI	<V>
-	 * EXPORT PDF			<X>	// Esporta profilo utente in PDF
 	 * VERIFICA ESISTENZA	<V>
 	 * RESET DATI			<X>	// Resetta i dati utente (eccetto email)
 	 * AUDIT TRAIL			<X>	// Storico modifiche dell’utente
-	 * STATISTICHE SISTEMA	<V>	// Statistiche utenti/libri
-	 * ENDPOINT TEST		<V>	// ping o health check
+	 * STATISTICHE SISTEMA	<V>
+	 * ENDPOINT TEST		<V>
 	 * CONTROLLO ACQUISTO	<X> // due o più utenti possono prelevare lo stesso libro (scambio di proprietà)
 	 */
 
@@ -61,6 +62,20 @@ public class UserController {
 	public UserDtoIn saveUser(@RequestParam @NotBlank String nome, @RequestParam @NotBlank String cognome,
 			@RequestParam @NotBlank String email) {
 		return user.createDtoin(nome, cognome, email);
+	}
+
+	@Operation(summary = "Registra una serie di utenti", description = "Registra uno o più utenti tramite JSON. "
+			+ "Se uno non è valido non ne viene registrato nessuno",
+			requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+					mediaType = "application/json", examples = @ExampleObject("""
+							[
+							  {"name": "Anna", "surname": "Rossi", "email": "anna@test.it"},
+							  {"name": "Luca", "surname": "Verdi", "email": "luca@test.it"}
+							]"""))))
+	@PostMapping("/createList")
+	public String createListUserJson(@RequestBody List<UserDtoIn> newUsers) {
+
+		return "Utenti registrati: " + user.createListUserJson(newUsers);
 	}
 
 	@Operation(summary = "Assegna libro", description = "Assegna un libro a utente indicato")
@@ -100,6 +115,17 @@ public class UserController {
 	public String deleteUser(@RequestParam @NotBlank String email) {
 
 		return user.removeUser(email);
+	}
+
+	@Operation(summary = "Rimuovi una serie di utenti", description = "Rimuove tutti gli utenti con le email indicate; "
+			+ "i loro libri tornano disponibili. Se uno non esiste non ne viene rimosso nessuno",
+			requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+					mediaType = "application/json", examples = @ExampleObject("""
+							["anna@test.it", "luca@test.it"]"""))))
+	@PostMapping("/removeList")
+	public String removeUsers(@RequestBody List<String> emails) {
+
+		return "Utenti rimossi: " + user.removeUsers(emails);
 	}
 
 	@Operation(summary = "Modifica parametri", description = "modifica i parametri di una persona tramite Json")

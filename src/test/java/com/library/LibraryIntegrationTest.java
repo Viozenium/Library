@@ -291,7 +291,16 @@ class LibraryIntegrationTest {
 
 	@Test
 	void swagger_generaLaDocumentazione() throws Exception {
-		mvc.perform(get("/v3/api-docs")).andExpect(status().isOk());
+		org.springframework.test.web.servlet.ResultActions docs = mvc.perform(get("/v3/api-docs"))
+				.andExpect(status().isOk());
+
+		// gli endpoint che ricevono una lista mostrano un esempio con piu' elementi
+		for (String indirizzo : new String[] { "/api/books/createList/", "/api/books/removeList",
+				"/api/users/createList", "/api/users/removeList" }) {
+			String corpo = "$.paths['" + indirizzo + "'].post.requestBody.content['application/json']";
+			docs.andExpect(jsonPath(corpo + ".schema.type").value("array"))
+					.andExpect(jsonPath(corpo + ".example.length()").value(2));
+		}
 	}
 
 	@Test
@@ -319,6 +328,101 @@ class LibraryIntegrationTest {
 		users.removeUser("elenco1@test.it");
 		mvc.perform(get("/api/users/all"))
 				.andExpect(jsonPath("$[?(@.email == 'elenco1@test.it')]").isEmpty());
+	}
+
+	// ---------------------------------- OPERAZIONI MULTIPLE --------------------------------
+
+	private org.springframework.test.web.servlet.ResultActions invia(String indirizzo, String json) throws Exception {
+		return mvc.perform(post(indirizzo).contentType(MediaType.APPLICATION_JSON).content(json));
+	}
+
+	private static org.springframework.test.web.servlet.ResultMatcher errore(String inizio) {
+		return jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith(inizio));
+	}
+
+	@Test
+	void rimuoviLibri_tuttiONessuno() throws Exception {
+		String uno = creaLibro("Multipla uno");
+		String due = creaLibro("Multipla due");
+		users.createDtoin("Anna", "Rossi", "multipla@test.it");
+		users.bookAssignment("multipla@test.it", "Multipla uno", uno);
+		books.findBook("Multipla due", due);
+		users.findUser("multipla@test.it");
+
+		invia("/api/books/removeList", "[\"" + uno + "\",\"MANCA\"]").andExpect(status().isNotFound())
+				.andExpect(errore("Libro non presente nel sistema con ISBN: MANCA"));
+		invia("/api/books/removeList", "[\"" + uno + "\",null]").andExpect(status().isNotFound());
+		assertEquals("multipla@test.it", books.findBook("Multipla uno", uno).getProprietario());
+
+		// un ISBN ripetuto conta una volta sola
+		invia("/api/books/removeList", "[\"" + uno + "\",\"" + due + "\",\"" + uno + "\"]").andExpect(status().isOk())
+				.andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content()
+						.string("Libri rimossi: 2"));
+		assertThrows(BookNotFoundException.class, () -> books.findBook("Multipla due", due));
+		assertEquals(0, users.findUser("multipla@test.it").getBooksInPossession().size());
+	}
+
+	@Test
+	void creaUtenti_tuttiONessuno() throws Exception {
+		String anna = "{\"name\":\" Anna \",\"surname\":\"D'Angi\u00f2\",\"email\":\"lista1@test.it\"}";
+		String luca = "{\"name\":\"Luca\",\"surname\":\"Verdi\",\"email\":\"lista2@test.it\"}";
+		String url = "/api/users/createList";
+
+		invia(url, "[" + anna + "," + luca.replace("lista2@test.it", "pippo") + "]").andExpect(status().isBadRequest())
+				.andExpect(errore("Utente n. 2 (\u00abpippo\u00bb): L'email non"));
+		invia(url, "[" + anna + "," + luca.replace("Luca", " ") + "]").andExpect(status().isBadRequest())
+				.andExpect(errore("Utente n. 2 (\u00ablista2@test.it\u00bb): Il nome"));
+		invia(url, "[" + anna + ",{\"name\":\"Luca\",\"email\":\"lista2@test.it\"}]").andExpect(status().isBadRequest())
+				.andExpect(errore("Utente n. 2 (\u00ablista2@test.it\u00bb): Il cognome"));
+		invia(url, "[" + anna + "," + anna + "]").andExpect(status().isConflict())
+				.andExpect(errore("Utente n. 2 (\u00ablista1@test.it\u00bb)"));
+		invia(url, "[" + anna + ",null]").andExpect(status().isBadRequest()).andExpect(errore("Utente n. 2: dati"));
+		assertEquals(false, userRep.existsByEmail("lista1@test.it"));
+
+		invia(url, "[" + anna + "," + luca + "]").andExpect(status().isOk());
+		assertEquals("Anna", users.findUser("lista1@test.it").getName());
+		assertEquals("D'Angi\u00f2", users.findUser("lista1@test.it").getSurname());
+	}
+
+	@Test
+	void rimuoviUtenti_liberaILibri() throws Exception {
+		String isbn = creaLibro("Multipla utenti");
+		users.createDtoin("Anna", "Rossi", "via1@test.it");
+		users.createDtoin("Luca", "Verdi", "via2@test.it");
+		users.bookAssignment("via1@test.it", "Multipla utenti", isbn);
+
+		invia("/api/users/removeList", "[\"via1@test.it\",\"manca@test.it\"]").andExpect(status().isNotFound())
+				.andExpect(errore("Utente non registato con la email: manca@test.it"));
+		assertEquals(1, users.findUser("via1@test.it").getBooksInPossession().size());
+
+		invia("/api/users/removeList", "[\"via1@test.it\",\"via2@test.it\",\"via1@test.it\"]").andExpect(status().isOk());
+		assertThrows(UserNotFoundException.class, () -> users.findUser("via1@test.it"));
+		assertEquals("Non venduto", books.findBook("Multipla utenti", isbn).getProprietario());
+	}
+
+	@Test
+	void creaListaLibri_segnalaUnLibroVuoto() throws Exception {
+		invia("/api/books/createList/", "[null]").andExpect(status().isBadRequest()).andExpect(errore("Libro n. 1"));
+	}
+
+	@Test
+	void email_deveAvereUnFormatoValido() throws Exception {
+		for (String email : new String[] { "pippo", "a@b", "a b@test.it", "@test.it", "a@@test.it", "a@test..it", "a@test." }) {
+			mvc.perform(post("/api/users/create").param("nome", "Anna").param("cognome", "Rossi").param("email", email))
+					.andExpect(status().isBadRequest()).andExpect(errore("L'email non"));
+		}
+		for (String email : new String[] { "anna.rossi+libri@mail.test.it", "o'neil@test.it", " spazi@test.it " }) {
+			mvc.perform(post("/api/users/create").param("nome", "Anna").param("cognome", "Rossi").param("email", email))
+					.andExpect(status().isOk()).andExpect(jsonPath("$.email").value(email.strip()));
+		}
+		mvc.perform(patch("/api/users/modify/json").param("email", "spazi@test.it")
+				.contentType(MediaType.APPLICATION_JSON).content("{\"email\":\"pippo\"}")).andExpect(status().isBadRequest());
+
+		// un utente registrato prima del controllo si puo' ancora correggere ed eliminare
+		userRep.save(User.builder().nome("Vecchio").cognome("Utente").email("eyy").build());
+		mvc.perform(patch("/api/users/modify/json").param("email", "eyy").contentType(MediaType.APPLICATION_JSON)
+				.content("{\"name\":\"Nuovo\",\"email\":\"eyy\"}")).andExpect(status().isOk());
+		mvc.perform(delete("/api/users/delete").param("email", "eyy")).andExpect(status().isOk());
 	}
 
 	// ---------------------------------- CARATTERI SPECIALI ---------------------------------

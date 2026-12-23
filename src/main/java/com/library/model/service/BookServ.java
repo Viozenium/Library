@@ -2,6 +2,7 @@ package com.library.model.service;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
@@ -261,7 +262,7 @@ public class BookServ implements BookServImpl{
 	 * @throws BookListException se un libro contiene dati non validi
 	 * @throws BookAlreadyExistsException se il libro è già presente
 	 * @author Viozenium
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	@Override
 	@Transactional
@@ -270,6 +271,9 @@ public class BookServ implements BookServImpl{
 		int position = 0;
 		for (LibroDtoIn newBook : newBooks) {
 			position++;
+			if (newBook == null) {
+				throw new BookListException("Libro n. " + position + ": dati mancanti");
+			}
 			String which = "Libro n. " + position + " («" + newBook.getTitolo() + "»): ";
 			try {
 				createDtoInParam(
@@ -285,6 +289,34 @@ public class BookServ implements BookServImpl{
 			}
 		}
 	    
+	}
+
+	/**
+	 * Elimina più libri in una sola operazione. Un ISBN ripetuto conta una volta sola.
+	 * Se un libro non esiste non ne viene eliminato nessuno e l'errore indica quale.
+	 *
+	 * @param isbnList identificativi ISBN dei libri da eliminare
+	 * @return numero di libri eliminati
+	 * @throws BookNotFoundException se un libro non è presente nel sistema
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Override
+	@Transactional
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
+	public int deleteBooks(List<String> isbnList) {
+
+		Set<String> unique = new LinkedHashSet<>(isbnList);
+		for (String isbn : unique) {
+			Book b = isbn == null ? null : finderType1(isbn);
+			if (b == null) {
+				log.error("Libro non presente: " + isbn);
+				throw new BookNotFoundException("Libro non presente nel sistema con ISBN: " + isbn);
+			}
+			bookRep.delete(b);
+		}
+		log.info("Libri rimossi: " + unique);
+		return unique.size();
 	}
 
 	/**

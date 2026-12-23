@@ -23,6 +23,8 @@ import com.library.model.dto.LibroFiltro;
 import com.library.model.service.BookServ;
 
 import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.media.ExampleObject;
 
 @RestController
 @RequestMapping("/api/books")
@@ -35,12 +37,12 @@ public class BookController {
 	 *	READ				<V>
 	 *	UPDATE				<V>
 	 *	DELETE				<V>
-	 * OPERAZIONI BATCH		<X>	// Inserimento/rimozione multipla
-	 * FILE READING			<X>	// Import/export CSV/Excel/PDF
+	 * OPERAZIONI BATCH		<V>
+	 * EXPORT CSV			<X>	// Esporta i libri in CSV
 	 * PAGINAZIONE & SORT	<V>
 	 * RICERCA AVANZATA		<V>
 	 * VALIDAZIONE INPUT	<V>
-	 * STATISTICHE			<V>	// Totali, medie, libri per autore (o altro?).
+	 * STATISTICHE			<V>
 	 * LOG ATTIVITÀ			<V>
 	 * GESTIONE ERRORI		<V>
 	 * SUPPORTO LINGUA		<X>	// Supporto multilingua nelle risposte
@@ -56,7 +58,13 @@ public class BookController {
 		return serv.createDtoInParam(title, type, author, language, price);
 	}
 	
-	@Operation(summary = "Crea una serie di libri json", description = "Inserisci uno o più libri tramite JSON")
+	@Operation(summary = "Crea una serie di libri json", description = "Inserisci uno o più libri tramite JSON",
+			requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+					mediaType = "application/json", examples = @ExampleObject("""
+							[
+							  {"titolo": "L'isola di Arturo", "tipologia": "Romanzo", "autore": "Elsa Morante", "linguaggio": "Italiano", "costo": 12.5},
+							  {"titolo": "It", "tipologia": "Horror", "autore": "Stephen King", "linguaggio": "Italiano", "costo": 19.9}
+							]"""))))
 	@PostMapping("createList/")
 	public String createListBookJson(@RequestBody List <LibroDtoIn> updatedBook) {
 		serv.createListBookJson(updatedBook);
@@ -93,6 +101,17 @@ public class BookController {
 
 		serv.deleteBook(isbnId);
 		return "Libro con ISBN: " + isbnId + ", rimosso con successo.";
+	}
+
+	@Operation(summary = "Cancella una serie di libri", description = "Cancella tutti i libri con gli ISBN indicati. "
+			+ "Se uno non esiste non ne viene cancellato nessuno",
+			requestBody = @io.swagger.v3.oas.annotations.parameters.RequestBody(content = @Content(
+					mediaType = "application/json", examples = @ExampleObject("""
+							["PRIMO-ISBN", "SECONDO-ISBN"]"""))))
+	@PostMapping("/removeList")
+	public String deleteBooks(@RequestBody List<String> isbnList) {
+
+		return "Libri rimossi: " + serv.deleteBooks(isbnList);
 	}
 
 	@Operation(summary = "Modifica libro", description = "Modifica i campi del libro tramite JSON")

@@ -30,6 +30,7 @@ import com.library.model.exception.SortException;
 import com.library.model.exception.TitleException;
 import com.library.model.exception.TypeException;
 import com.library.model.exception.UserAlreadyExistException;
+import com.library.model.exception.UserDataException;
 import com.library.model.exception.UserNotFoundException;
 
 /**
@@ -93,11 +94,11 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	 * @param e eccezione sollevata
 	 * @return dettaglio dell'errore
 	 * @author Viozenium
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	@ExceptionHandler({ InvalidPriceException.class, TitleException.class, TypeException.class,
 			AuthorException.class, LanguageException.class, IsbnException.class, SortException.class,
-			BookListException.class })
+			BookListException.class, UserDataException.class })
 	public ProblemDetail badRequest(RuntimeException e) {
 
 		return ProblemDetail.forStatusAndDetail(HttpStatus.BAD_REQUEST, e.getMessage());

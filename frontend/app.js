@@ -187,22 +187,52 @@ function aggiungiGruppo() {
 	$("finestra-campi").append(el("fieldset", {}, ...campi));
 }
 
-/** Apre la finestra. "conferma" riceve i valori (un elenco se "multiplo") e può lanciare un errore. */
-function apriFinestra({ titolo, testo = "", campi = [], pulsante, pericolo = false, multiplo = false, conferma }) {
+/** Elenco di caselle da spuntare; la prima seleziona o deseleziona tutte le altre. */
+function elencoScelte(scelte) {
+	const casella = (valore, testo, nota) => el("label", {},
+		el("input", { type: "checkbox", value: valore }),
+		el("span", { textContent: testo }),
+		nota ? el("span", { className: "nota", textContent: nota }) : null);
+
+	const righe = scelte.map((s) => casella(s.valore, s.testo, s.nota));
+	const caselle = righe.map((r) => r.querySelector("input"));
+	const tutte = casella("", "Seleziona tutti");
+	const capo = tutte.querySelector("input");
+	capo.onchange = () => caselle.forEach((c) => (c.checked = capo.checked));
+	for (const c of caselle) {
+		c.name = "scelta";
+		c.onchange = () => (capo.checked = caselle.every((x) => x.checked));
+	}
+	return el("fieldset", { className: "scelte" }, tutte, ...righe);
+}
+
+/**
+ * Apre la finestra. "conferma" riceve i valori e può lanciare un errore.
+ * Se "altro" è presente si possono compilare più gruppi di campi, e riceve un elenco;
+ * con "scelte" riceve i valori delle caselle spuntate.
+ */
+function apriFinestra({ titolo, testo = "", campi = [], scelte, pulsante, pericolo = false, altro, conferma }) {
 	$("finestra-titolo").textContent = titolo;
 	$("finestra-testo").textContent = testo;
 	$("finestra-errore").textContent = "";
 	$("finestra-conferma").textContent = pulsante;
 	$("finestra-conferma").classList.toggle("pericolo", pericolo);
-	$("finestra-aggiungi").hidden = !multiplo;
+	$("finestra-aggiungi").hidden = !altro;
+	$("finestra-aggiungi").textContent = altro || "";
 	$("finestra-campi").replaceChildren();
 	gruppo = campi;
 	if (campi.length) aggiungiGruppo();
+	if (scelte) $("finestra-campi").append(elencoScelte(scelte));
 
 	invio = () => {
+		if (scelte) {
+			const spuntate = [...$("finestra-campi").querySelectorAll("[name=scelta]:checked")].map((c) => c.value);
+			if (!spuntate.length) throw new Error("Seleziona almeno un elemento.");
+			return conferma(spuntate);
+		}
 		const valori = [...$("finestra-campi").children].map((f) =>
 			Object.fromEntries([...f.querySelectorAll("input")].map((i) => [i.name, i.value.trim()])));
-		return conferma(multiplo ? valori : valori[0]);
+		return conferma(altro ? valori : valori[0]);
 	};
 	$("finestra").showModal();
 }
@@ -367,7 +397,7 @@ $("nuovi-libri").onclick = () => apriFinestra({
 	testo: "Se un libro non è valido, non ne viene salvato nessuno.",
 	campi: CAMPI_LIBRO,
 	pulsante: "Crea libri",
-	multiplo: true,
+	altro: "Aggiungi un altro libro",
 	conferma: async (righe) => {
 		await api.libri.creaLista(righe.map((r) => ({
 			titolo: r.title, tipologia: r.type, autore: r.author, linguaggio: r.language, costo: r.price,
@@ -375,6 +405,31 @@ $("nuovi-libri").onclick = () => apriFinestra({
 		avvisa("Libri creati: " + righe.length);
 	},
 });
+
+$("elimina-libri").onclick = () => finestraEliminaElenco({
+	titolo: "Elimina più libri",
+	testo: "I libri scelti verranno cancellati dal database. L'operazione non si può annullare.",
+	scelte: elenchi.libri.righe.map((l) => ({
+		valore: l.identificativoIsbn, testo: l.titolo,
+		nota: l.autore + (proprietario(l) ? ", assegnato a " + proprietario(l) : ""),
+	})),
+	elimina: api.libri.eliminaLista,
+});
+
+/** Le scelte sono quelle della pagina visibile: ricerca e filtri servono a trovare che cosa eliminare. */
+function finestraEliminaElenco({ titolo, testo, scelte, elimina }) {
+	if (!scelte.length) {
+		avvisa("Non c'è nulla da eliminare in questa pagina.", true);
+		return;
+	}
+	apriFinestra({
+		titolo, scelte,
+		testo: testo + " Qui trovi solo gli elementi della pagina che stai guardando.",
+		pulsante: "Elimina selezionati",
+		pericolo: true,
+		conferma: async (valori) => avvisa(await elimina(valori)),
+	});
+}
 
 // -------------------------------------------------------- UTENTI ---------------------------------------------------------
 
@@ -498,6 +553,27 @@ $("nuovo-utente").onclick = () => apriFinestra({
 		aperto.utente = { email: (await api.utenti.crea(valori)).email };
 		avvisa("Utente registrato");
 	},
+});
+
+$("nuovi-utenti").onclick = () => apriFinestra({
+	titolo: "Aggiungi più utenti",
+	testo: "Se un utente non è valido, non ne viene salvato nessuno.",
+	campi: CAMPI_UTENTE,
+	pulsante: "Registra utenti",
+	altro: "Aggiungi un altro utente",
+	conferma: async (righe) => {
+		avvisa(await api.utenti.creaLista(righe.map((r) => ({ name: r.nome, surname: r.cognome, email: r.email }))));
+	},
+});
+
+$("elimina-utenti").onclick = () => finestraEliminaElenco({
+	titolo: "Elimina più utenti",
+	testo: "I libri in loro possesso torneranno disponibili. L'operazione non si può annullare.",
+	scelte: elenchi.utenti.righe.map((u) => ({
+		valore: u.email, testo: u.name + " " + u.surname,
+		nota: u.email + ", libri: " + (u.booksInPossession || []).length,
+	})),
+	elimina: api.utenti.eliminaLista,
 });
 
 // ------------------------------------------------------ STATISTICHE -----------------------------------------------------
