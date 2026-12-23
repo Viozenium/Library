@@ -21,6 +21,9 @@ import jakarta.persistence.criteria.Predicate;
  */
 final class SearchUtils {
 
+	/** Apostrofo inserito in automatico da Word, telefoni e molti siti. */
+	private static final String TYPOGRAPHIC_APOSTROPHE = "\u2019";
+
 	private SearchUtils() {
 	}
 
@@ -39,20 +42,24 @@ final class SearchUtils {
 
 	/**
 	 * Condizione "il campo contiene il testo", senza distinguere maiuscole e minuscole.
-	 * I caratteri % e _ vengono cercati come testo normale.
+	 * I caratteri % e _ vengono cercati come testo normale; l'apostrofo tipografico (’)
+	 * equivale a quello semplice.
 	 *
 	 * @param cb    costruttore delle condizioni
 	 * @param field campo in cui cercare
 	 * @param text  testo da cercare
 	 * @return condizione da usare nella query
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	static Predicate contains(CriteriaBuilder cb, Expression<String> field, String text) {
-		String escaped = text.trim().toLowerCase(Locale.ROOT)
+		String escaped = text.trim().toLowerCase(Locale.ROOT).replace(TYPOGRAPHIC_APOSTROPHE, "'")
 				.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
 
-		return cb.like(cb.lower(field), "%" + escaped + "%", '\\');
+		Expression<String> normalized = cb.function("replace", String.class, cb.lower(field),
+				cb.literal(TYPOGRAPHIC_APOSTROPHE), cb.literal("'"));
+
+		return cb.like(normalized, "%" + escaped + "%", '\\');
 	}
 
 	/**

@@ -25,6 +25,7 @@ import com.library.model.entity.User;
 import com.library.model.exception.AuthorException;
 import com.library.model.exception.BookAlreadyAssignedException;
 import com.library.model.exception.BookAlreadyExistsException;
+import com.library.model.exception.BookListException;
 import com.library.model.exception.BookNotFoundException;
 import com.library.model.exception.InvalidPriceException;
 import com.library.model.exception.IsbnException;
@@ -176,6 +177,7 @@ public class BookServ implements BookServImpl{
 	 * Genera un identificativo ISBN personalizzato in base ai dati del libro.
 	 * Alle iniziali segue un codice calcolato su tutti i campi: libri diversi hanno
 	 * codici diversi, mentre lo stesso libro genera sempre lo stesso codice.
+	 * Le iniziali contengono solo lettere e cifre: simboli come / non sono ammessi negli indirizzi.
 	 *
 	 * @param title    titolo del libro
 	 * @param type     tipologia del libro
@@ -183,16 +185,16 @@ public class BookServ implements BookServImpl{
 	 * @param language lingua del libro
 	 * @return una stringa ISBN generata
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	private String createIsbn(String title, String type, String author, String language) {
 
 		String isbn = "";
-		isbn += title.substring(0, 2);
+		isbn += initials(title, 2);
 		isbn += "-";
-		isbn += type.substring(0, 1);
-		isbn += author.substring(0, 1);
-		isbn += language.substring(0, 1);
+		isbn += initials(type, 1);
+		isbn += initials(author, 1);
+		isbn += initials(language, 1);
 		isbn += "-";
 
 		String dati = String.join("\n", title, type, author, language);
@@ -200,6 +202,35 @@ public class BookServ implements BookServImpl{
 
 		log.info("Codice isbn creato: " + isbn);
 		return isbn;
+	}
+
+	/**
+	 * Restituisce le prime lettere o cifre di un testo, saltando spazi e simboli.
+	 *
+	 * @param text testo di partenza
+	 * @param max  numero massimo di caratteri
+	 * @return iniziali del testo, X se non contiene né lettere né cifre
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private String initials(String text, int max) {
+		String initials = text.codePoints().filter(Character::isLetterOrDigit).limit(max)
+				.collect(StringBuilder::new, StringBuilder::appendCodePoint, StringBuilder::append).toString();
+
+		return initials.isEmpty() ? "X" : initials;
+	}
+
+	/**
+	 * Toglie gli spazi all'inizio e alla fine di un testo.
+	 *
+	 * @param text testo da pulire (può essere null)
+	 * @return testo senza spazi ai bordi, null se assente
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private String clean(String text) {
+
+		return text == null ? null : text.strip();
 	}
 	
 	/**
@@ -224,23 +255,34 @@ public class BookServ implements BookServImpl{
 	/**
 	 * Crea una lista di libri a partire dai dati contenuti in each elemento della lista fornita.
 	 * Per ogni libro richiama createDtoInParam per generare il relativo DTO e registrarlo nel sistema.
-	 * Se un libro non è valido non ne viene salvato nessuno.
+	 * Se un libro non è valido non ne viene salvato nessuno e l'errore indica quale correggere.
 	 *
 	 * @param newBooks lista dei libri da creare
+	 * @throws BookListException se un libro contiene dati non validi
 	 * @throws BookAlreadyExistsException se il libro è già presente
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	@Override
 	@Transactional
 	public void createListBookJson(List<LibroDtoIn> newBooks) {
 		
+		int position = 0;
 		for (LibroDtoIn newBook : newBooks) {
-			createDtoInParam(
-					newBook.getTitolo(), newBook.getTipologia(),
-					newBook.getAutore(), newBook.getLinguaggio(),
-					Optional.ofNullable(newBook.getCosto()).orElse(0.0)
-					);
+			position++;
+			String which = "Libro n. " + position + " («" + newBook.getTitolo() + "»): ";
+			try {
+				createDtoInParam(
+						newBook.getTitolo(), newBook.getTipologia(),
+						newBook.getAutore(), newBook.getLinguaggio(),
+						Optional.ofNullable(newBook.getCosto()).orElse(0.0)
+						);
+			} catch (BookAlreadyExistsException e) {
+				throw new BookAlreadyExistsException(which + e.getMessage(), e);
+			} catch (InvalidPriceException | TitleException | TypeException | AuthorException
+					| LanguageException e) {
+				throw new BookListException(which + e.getMessage(), e);
+			}
 		}
 	    
 	}
@@ -251,21 +293,21 @@ public class BookServ implements BookServImpl{
 	 * @param p prezzo da validare
 	 * @throws InvalidPriceException se il prezzo è minore o uguale a zero
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	private void validatePrice(double p) {
 
 		boolean valid = p > 0;
 		if (!valid) {
 			log.error("Il prezzo inserito non è valido: " + p);
-			throw new InvalidPriceException("Il prezzo non è valido");
+			throw new InvalidPriceException("Il prezzo non è valido, deve essere maggiore di 0");
 		}
 		
 	}
 	
 	/**
 	 * Valida le informazioni di un libro
-	 * 	<li>title: deve avere almeno 4 caratteri e non essere vuoto</li>
+	 * 	<li>title: non deve essere vuoto (esistono titoli brevi, come "It")</li>
 	 *  <li>type: deve avere almeno 4 caratteri e non essere vuoto</li>
 	 *  <li>author: deve avere almeno 4 caratteri e non essere vuoto</li>
 	 *  <li>language: deve avere almeno 2 caratteri e non essere vuoto</li>
@@ -274,31 +316,31 @@ public class BookServ implements BookServImpl{
 	 * @param author   il nome dell'autore da validare
 	 * @param language la lingua del libro da validare
 	 * 
-	 * @throws TitleException    se il titolo è nullo, vuoto o troppo corto
+	 * @throws TitleException    se il titolo è nullo o vuoto
 	 * @throws TypeException     se la tipologia è nulla, vuota o troppo corta
 	 * @throws AuthorException   se l'autore è nullo, vuoto o troppo corto
 	 * @throws LanguageException se la lingua è nulla, vuota o troppo corta
 	 * 
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	private void validateInfo(String title, String type, String author, String language) {
 
-		if (!isLongEnough(title, 4)) {
+		if (!isLongEnough(title, 1)) {
 			log.error("Il titolo inserito non è valido: " + title);
-			throw new TitleException("Il titolo non è valido");
+			throw new TitleException("Il titolo non può essere vuoto");
 		}
 		if (!isLongEnough(type, 4)) {
 			log.error("La tipologia inserita non è valida: " + type);
-			throw new TypeException("La tipologia inserita non è valida");
+			throw new TypeException("La tipologia inserita non è valida, servono almeno 4 caratteri");
 		}
 		if (!isLongEnough(author, 4)) {
 			log.error("Autore inserito non è valido: " + author);
-			throw new AuthorException("Autore inserito non è valido");
+			throw new AuthorException("Autore inserito non è valido, servono almeno 4 caratteri");
 		}
 		if (!isLongEnough(language, 2)) {
 			log.error("La lingua inserita non è valida: " + language);
-			throw new LanguageException("La lingua inserita non è valida");
+			throw new LanguageException("La lingua inserita non è valida, servono almeno 2 caratteri");
 		}
 		
 	}
@@ -328,14 +370,18 @@ public class BookServ implements BookServImpl{
 	 * @param language nuova lingua (può essere null)
 	 * @param price    nuovo prezzo (può essere null)
 	 * @throws InvalidPriceException se il prezzo non è valido
-	 * @throws TitleException    se il titolo è vuoto o troppo corto
+	 * @throws TitleException    se il titolo è vuoto
 	 * @throws TypeException     se la tipologia è vuota o troppo corta
 	 * @throws AuthorException   se l'autore è vuoto o troppo corto
 	 * @throws LanguageException se la lingua è vuota o troppo corta
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	private void updateFields(Book book, String title, String type, String author, String language, Double price) {
+		title = clean(title);
+		type = clean(type);
+		author = clean(author);
+		language = clean(language);
 
 		if (price != null) {
 			validatePrice(price);
@@ -631,10 +677,14 @@ public class BookServ implements BookServImpl{
 	 * @throws InvalidPriceException se il prezzo è non valido
 	 * @throws BookAlreadyExistsException se il libro è già presente
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	@Override
 	public LibroDtoIn createDtoInParam(String title, String type, String author, String language, double price) {
+		title = clean(title);
+		type = clean(type);
+		author = clean(author);
+		language = clean(language);
 
 		validatePrice(price);
 		validateInfo(title, type, author, language);

@@ -156,7 +156,7 @@ function colore(tipologia = "") {
 // ------------------------------------------------------- FINESTRA --------------------------------------------------------
 
 const CAMPI_LIBRO = [
-	{ nome: "title", etichetta: "Titolo", minLength: 4 },
+	{ nome: "title", etichetta: "Titolo" },
 	{ nome: "type", etichetta: "Tipologia", minLength: 4 },
 	{ nome: "author", etichetta: "Autore", minLength: 4 },
 	{ nome: "language", etichetta: "Lingua", minLength: 2 },

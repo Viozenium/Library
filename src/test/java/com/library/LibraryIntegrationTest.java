@@ -321,6 +321,95 @@ class LibraryIntegrationTest {
 				.andExpect(jsonPath("$[?(@.email == 'elenco1@test.it')]").isEmpty());
 	}
 
+	// ---------------------------------- CARATTERI SPECIALI ---------------------------------
+
+	private String lista(String titolo) throws Exception {
+		LibroDtoIn libro = new LibroDtoIn(null, titolo, "Speciale", "J.K. Rowling", "Italiano", 18.9);
+		return new com.fasterxml.jackson.databind.ObjectMapper().writeValueAsString(java.util.List.of(libro));
+	}
+
+	@Test
+	void titoliConCaratteriSpeciali_funzionanoInOgniOperazione() throws Exception {
+		users.createDtoin("Anna", "Rossi", "speciali@test.it");
+		String[] titoli = { "Harry Potter e l'Ordine della Fenice", "L\u2019isola di Arturo", "\u00c8 stato cos\u00ec",
+				"It", "1/2 di vita", "\"Virgolette\" e \\ barra", "C# & C++: 100%?", "<b>Tag</b>", "../salita", "???",
+				"\ud83d\udc09 Il drago", "\u6d77\u8fba\u306e\u30ab\u30d5\u30ab" };
+
+		for (String titolo : titoli) {
+			mvc.perform(post("/api/books/createList/").contentType(MediaType.APPLICATION_JSON).content(lista(titolo)))
+					.andExpect(status().isOk());
+			String isbn = bookRep.findAll().stream().filter(b -> b.getTitolo().equals(titolo)).findFirst()
+					.orElseThrow(() -> new AssertionError("Non salvato: " + titolo)).getIdentificativoIsbn();
+
+			mvc.perform(get("/api/books/find").param("title", titolo).param("isbnId", isbn))
+					.andExpect(status().isOk()).andExpect(jsonPath("$.titolo").value(titolo));
+			mvc.perform(get("/api/books/search").param("title", titolo).param("type", "speciale"))
+					.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti(titolo)));
+			mvc.perform(patch("/api/users/buy").param("email", "speciali@test.it").param("bookName", titolo)
+					.param("codiceISBN", isbn)).andExpect(status().isOk());
+			mvc.perform(patch("/api/users/remove").param("email", "speciali@test.it").param("nomeLibro", titolo))
+					.andExpect(status().isOk());
+			// l'ISBN generato si puo' usare in un indirizzo
+			org.junit.jupiter.api.Assertions.assertTrue(isbn.matches("[\\p{L}\\p{N}]+-[\\p{L}\\p{N}]+-[0-9A-F]{8}"), isbn);
+			mvc.perform(patch("/api/books/modify/{isbn}", isbn).contentType(MediaType.APPLICATION_JSON)
+					.content("{\"costo\":5}")).andExpect(status().isOk());
+			mvc.perform(delete("/api/books/remove").param("isbnId", isbn)).andExpect(status().isOk());
+		}
+	}
+
+	@Test
+	void apostrofoTipografico_siTrovaConQuelloSemplice() throws Exception {
+		creaLibro("L\u2019apostrofo curvo");
+		creaLibro("L'apostrofo dritto");
+
+		for (String cercato : new String[] { "l'apostrofo", "l\u2019apostrofo" }) {
+			mvc.perform(get("/api/books/search").param("text", cercato))
+					.andExpect(jsonPath("$.page.totalElements").value(2));
+		}
+	}
+
+	@Test
+	void spaziAiBordi_vengonoTolti() {
+		String isbn = creaLibro("  Bordi  ");
+
+		assertEquals("Bordi", books.findBook("Bordi", isbn).getTitolo());
+		assertEquals("Bordi due", books.modifyBookParam(isbn, " Bordi due ", null, null, null, null).getTitolo());
+		assertThrows(com.library.model.exception.TitleException.class, () -> creaLibro("   "));
+	}
+
+	@Test
+	void creaLista_lErroreIndicaIlLibroDaCorreggere() throws Exception {
+		String valido = "{\"titolo\":\"Errore uno\",\"tipologia\":\"Romanzo\",\"autore\":\"Autore\",\"linguaggio\":\"Italiano\",\"costo\":9}";
+
+		mvc.perform(post("/api/books/createList/").contentType(MediaType.APPLICATION_JSON)
+				.content("[" + valido + "," + valido.replace("uno", "due").replace("Autore", "Io") + "]"))
+				.andExpect(status().isBadRequest()).andExpect(jsonPath("$.detail")
+						.value(org.hamcrest.Matchers.startsWith("Libro n. 2 (\u00abErrore due\u00bb): Autore")));
+		mvc.perform(post("/api/books/createList/").contentType(MediaType.APPLICATION_JSON)
+				.content("[" + valido + "," + valido + "]"))
+				.andExpect(status().isConflict()).andExpect(jsonPath("$.detail")
+						.value(org.hamcrest.Matchers.startsWith("Libro n. 2 (\u00abErrore uno\u00bb)")));
+	}
+
+	@Test
+	void jsonNonValido_lErroreIndicaIlPunto() throws Exception {
+		String[][] casi = {
+				{ "[\n{\"titolo\":\"Uno\"},\n]", "JSON non valido alla riga 3" }, // virgola finale
+				{ "[\n{\"titolo\":\"l\\'Ordine\"}]", "JSON non valido alla riga 2" }, // apostrofo con la barra
+				{ "{\"titolo\":\"Uno\"}", "Valore non adatto alla riga 1" }, // manca l'elenco
+				{ "[{\"costo\":\"dieci\"}]", "Valore non adatto alla riga 1" },
+				{ "", "Il corpo della richiesta manca" } };
+		for (String[] caso : casi) {
+			mvc.perform(post("/api/books/createList/").contentType(MediaType.APPLICATION_JSON).content(caso[0]))
+					.andExpect(status().isBadRequest())
+					.andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.startsWith(caso[1])));
+		}
+		mvc.perform(post("/api/books/createList/").contentType(MediaType.APPLICATION_JSON)
+				.content("[{\"titolo\":\"Perch\u00e9 no\"}]".getBytes(java.nio.charset.StandardCharsets.ISO_8859_1)))
+				.andExpect(status().isBadRequest())
+				.andExpect(jsonPath("$.detail").value(org.hamcrest.Matchers.containsString("UTF-8")));
+	}
+
 	// --------------------------------------- RICERCA ---------------------------------------
 
 	private static org.hamcrest.Matcher<Iterable<? extends String>> soloQuesti(String... valori) {
