@@ -52,4 +52,5 @@ const api = {
 			chiama("PATCH", "/users/buy", { parametri: { email, bookName, codiceISBN } }),
 		restituisci: (email, nomeLibro) => chiama("PATCH", "/users/remove", { parametri: { email, nomeLibro } }),
 	},
+	statistiche: () => chiama("GET", "/stats"),
 };

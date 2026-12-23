@@ -40,7 +40,7 @@ public class BookController {
 	 * PAGINAZIONE & SORT	<V>
 	 * RICERCA AVANZATA		<V>
 	 * VALIDAZIONE INPUT	<V>
-	 * STATISTICHE			<X>	// Totali, medie, libri per autore (o altro?).
+	 * STATISTICHE			<V>	// Totali, medie, libri per autore (o altro?).
 	 * LOG ATTIVITÀ			<V>
 	 * GESTIONE ERRORI		<V>
 	 * SUPPORTO LINGUA		<X>	// Supporto multilingua nelle risposte

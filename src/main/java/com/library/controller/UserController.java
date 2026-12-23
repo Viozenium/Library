@@ -48,8 +48,8 @@ public class UserController {
 	 * VERIFICA ESISTENZA	<V>
 	 * RESET DATI			<X>	// Resetta i dati utente (eccetto email)
 	 * AUDIT TRAIL			<X>	// Storico modifiche dell’utente
-	 * STATISTICHE SISTEMA	<X>	// Statistiche utenti/libri
-	 * ENDPOINT TEST		<X>	// ping o health check
+	 * STATISTICHE SISTEMA	<V>	// Statistiche utenti/libri
+	 * ENDPOINT TEST		<V>	// ping o health check
 	 * CONTROLLO ACQUISTO	<X> // due o più utenti possono prelevare lo stesso libro (scambio di proprietà)
 	 */
 

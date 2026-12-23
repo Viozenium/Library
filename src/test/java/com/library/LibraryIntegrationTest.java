@@ -329,32 +329,32 @@ class LibraryIntegrationTest {
 
 	@Test
 	void ricercaLibri_combinaIFiltri() throws Exception {
-		String isbn = books.createDtoInParam("Ricerca 100% rossa", "Giallo", "Zorzi", "Italiano", 5).getIdentificativoIsbn();
-		books.createDtoInParam("Ricerca 100 verde", "Giallo", "Zorzi", "Inglese", 15);
-		books.createDtoInParam("Ricerca blu", "Saggio", "Zorzini", "Italiano", 25);
+		String isbn = books.createDtoInParam("Ricerca A 100% rossa", "Giallo", "Zorzi", "Italiano", 5).getIdentificativoIsbn();
+		books.createDtoInParam("Ricerca B 100 verde", "Giallo", "Zorzi", "Inglese", 15);
+		books.createDtoInParam("Ricerca C blu", "Saggio", "Zorzini", "Italiano", 25);
 		users.createDtoin("Anna", "Rossi", "ricerca@test.it");
-		users.bookAssignment("ricerca@test.it", "Ricerca 100% rossa", isbn);
+		users.bookAssignment("ricerca@test.it", "Ricerca A 100% rossa", isbn);
 
 		// senza distinguere maiuscole e minuscole, ordinati per titolo
 		mvc.perform(get("/api/books/search").param("author", "ZORZI")).andExpect(status().isOk())
 				.andExpect(jsonPath("$.content[*].titolo")
-						.value(soloQuesti("Ricerca 100 verde", "Ricerca 100% rossa", "Ricerca blu")))
+						.value(soloQuesti("Ricerca A 100% rossa", "Ricerca B 100 verde", "Ricerca C blu")))
 				.andExpect(jsonPath("$.page.totalElements").value(3));
 		mvc.perform(get("/api/books/search").param("author", "zorzi").param("type", "giallo").param("language", "ingl"))
-				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca 100 verde")));
+				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca B 100 verde")));
 		// i limiti di prezzo sono inclusi
 		mvc.perform(get("/api/books/search").param("author", "zorzi").param("minPrice", "15").param("maxPrice", "25"))
-				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca 100 verde", "Ricerca blu")));
+				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca B 100 verde", "Ricerca C blu")));
 		mvc.perform(get("/api/books/search").param("author", "zorzi").param("available", "false"))
 				.andExpect(jsonPath("$.content[*].proprietario").value(soloQuesti("ricerca@test.it")));
 		mvc.perform(get("/api/books/search").param("author", "zorzi").param("available", "true"))
-				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca 100 verde", "Ricerca blu")));
+				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca B 100 verde", "Ricerca C blu")));
 		// % e' un carattere come gli altri
 		mvc.perform(get("/api/books/search").param("title", "100%"))
-				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca 100% rossa")));
+				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca A 100% rossa")));
 		// la ricerca libera guarda anche l'ISBN; i filtri vuoti non contano
 		mvc.perform(get("/api/books/search").param("text", isbn).param("title", "").param("minPrice", ""))
-				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca 100% rossa")));
+				.andExpect(jsonPath("$.content[*].titolo").value(soloQuesti("Ricerca A 100% rossa")));
 		mvc.perform(get("/api/books/search").param("text", "non esiste")).andExpect(status().isOk())
 				.andExpect(jsonPath("$.content").isEmpty()).andExpect(jsonPath("$.page.totalElements").value(0));
 	}
@@ -402,6 +402,13 @@ class LibraryIntegrationTest {
 		mvc.perform(get("/api/users/search").param("cognome", "cercati").param("sort", "email"))
 				.andExpect(jsonPath("$.content[*].name").value(soloQuesti("Bruno", "Anna")));
 		mvc.perform(get("/api/users/search").param("sort", "booksInPossession")).andExpect(status().isBadRequest());
+	}
+
+	@Test
+	void healthCheck_rispondeSenzaEsporreAltriDati() throws Exception {
+		mvc.perform(get("/actuator/health")).andExpect(status().isOk())
+				.andExpect(jsonPath("$.status").value("UP")).andExpect(jsonPath("$.components").doesNotExist());
+		mvc.perform(get("/actuator/env")).andExpect(status().isNotFound());
 	}
 
 	@Test

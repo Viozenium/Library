@@ -146,6 +146,22 @@ ol { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--bordo)
 li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 60px; border-bottom: 1px solid var(--bordo); }
 li span, .libero { color: var(--tenue); }
 
+/* Statistiche */
+.statistiche { display: grid; gap: 32px; max-width: 1180px; padding: 36px max(5vw, 16px) 80px; }
+.statistiche > h2 { font-size: 2rem; }
+.numeri { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 24px; }
+.numeri div { display: flex; flex-direction: column; padding: 0; border: 0; }
+.numeri dd { font-size: 1.9rem; font-weight: 600; line-height: 1.2; }
+.numeri .nota { font-size: .9rem; font-weight: 400; line-height: 1.5; color: var(--tenue); }
+.classifiche { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 40px 56px; }
+.classifiche > :first-child { grid-row: span 2; }
+.classifiche ol { margin-top: 14px; border: 0; }
+.classifiche li { display: block; min-height: 0; padding: 0 0 12px; border: 0; }
+.classifiche li > span { color: inherit; overflow-wrap: anywhere; }
+.misura { display: flex; align-items: center; gap: 8px; font-variant-numeric: tabular-nums; }
+.barra { height: 14px; border-radius: 0 4px 4px 0; background: var(--accento); }
+.classifiche p { margin: 14px 0 0; color: var(--tenue); }
+
 /* Finestra e avvisi */
 dialog { width: min(460px, calc(100vw - 32px)); padding: 26px; border: 0; border-radius: 10px; background: var(--fondo); color: inherit; }
 dialog::backdrop { background: #1b0a0fa6; }
@@ -156,7 +172,7 @@ p.errore { color: var(--rosso); }
 #avviso.errore { background: #a3211a; color: #fff; }
 
 @media (max-width: 760px) {
-	.colonne { grid-template-columns: minmax(0, 1fr); }
+	.colonne, .classifiche { grid-template-columns: minmax(0, 1fr); }
 	.scaffale { height: 215px; padding-top: 10px; }
 	.dettaglio { order: -1; }
 	.copertina { width: 150px; height: 214px; padding: 18px 12px 16px 26px; }

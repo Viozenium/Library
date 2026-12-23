@@ -103,7 +103,7 @@ async function caricaScheda(nome) {
 
 /** Rilegge tutto dal server e ridisegna la pagina. */
 const aggiorna = () => Promise.all([
-	caricaElenco("libri"), caricaElenco("utenti"), caricaScheda("libro"), caricaScheda("utente"),
+	caricaElenco("libri"), caricaElenco("utenti"), caricaScheda("libro"), caricaScheda("utente"), caricaStatistiche(),
 ]);
 
 function disegnaElenco(nome) {
@@ -500,14 +500,63 @@ $("nuovo-utente").onclick = () => apriFinestra({
 	},
 });
 
+// ------------------------------------------------------ STATISTICHE -----------------------------------------------------
+
+const intero = new Intl.NumberFormat("it-IT");
+const percentuale = new Intl.NumberFormat("it-IT", { style: "percent", maximumFractionDigits: 1 });
+
+async function caricaStatistiche() {
+	const dati = await ultima("statistiche", api.statistiche);
+	if (dati) disegnaStatistiche(dati);
+}
+
+function disegnaStatistiche({ libri, utenti }) {
+	const numero = (nome, valore, nota) => el("div", {},
+		el("dt", { textContent: nome }),
+		el("dd", { textContent: valore }),
+		nota ? el("dd", { className: "nota", textContent: nota }) : null);
+
+	$("numeri").replaceChildren(
+		numero("Libri", intero.format(libri.totale),
+			intero.format(libri.assegnati) + " assegnati, " + intero.format(libri.disponibili) + " disponibili"),
+		numero("Utenti", intero.format(utenti.totale), intero.format(utenti.conLibri) + " con almeno un libro"),
+		numero("Prezzo medio", prezzo.format(libri.prezzoMedio),
+			"da " + prezzo.format(libri.prezzoMinimo) + " a " + prezzo.format(libri.prezzoMassimo)),
+		numero("Valore totale", prezzo.format(libri.valoreTotale)));
+
+	$("classifiche").replaceChildren(
+		classifica("Libri per autore", libri.perAutore, libri.totale),
+		classifica("Libri per tipologia", libri.perTipologia, libri.totale),
+		classifica("Libri per lingua", libri.perLingua, libri.totale));
+}
+
+/** Barre orizzontali in ordine decrescente, con il valore scritto accanto. */
+function classifica(titolo, voci, totale) {
+	const massimo = Math.max(...voci.map((v) => v.totale));
+	const altri = totale - voci.reduce((somma, v) => somma + v.totale, 0);
+	return el("div", {},
+		el("h3", { textContent: titolo }),
+		voci.length
+			? el("ol", {}, ...voci.map((v) => {
+				const barra = el("div", { className: "barra" });
+				// lascia spazio al numero anche alla barra più lunga
+				barra.style.width = (v.totale / massimo) * 85 + "%";
+				return el("li", { title: percentuale.format(v.totale / totale) + " dei libri" },
+					el("span", { textContent: v.nome || "Non indicato" }),
+					el("div", { className: "misura" }, barra, el("span", { textContent: intero.format(v.totale) })));
+			}))
+			: el("p", { textContent: "Nessun libro da contare." }),
+		altri > 0 ? el("p", { textContent: "Altri libri fuori classifica: " + intero.format(altri) }) : null);
+}
+
 // --------------------------------------------------------- AVVIO ---------------------------------------------------------
 
 function cambiaSezione() {
-	const utenti = location.hash === "#utenti";
-	$("sezione-libri").hidden = utenti;
-	$("sezione-utenti").hidden = !utenti;
-	for (const a of document.querySelectorAll("nav a")) {
-		if ((a.hash === "#utenti") === utenti) a.setAttribute("aria-current", "page");
+	const link = [...document.querySelectorAll("header nav a")];
+	const scelta = link.some((a) => a.hash === location.hash) ? location.hash : "#libri";
+	for (const a of link) {
+		$("sezione-" + a.hash.slice(1)).hidden = a.hash !== scelta;
+		if (a.hash === scelta) a.setAttribute("aria-current", "page");
 		else a.removeAttribute("aria-current");
 	}
 }
