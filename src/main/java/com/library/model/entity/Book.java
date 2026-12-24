@@ -1,5 +1,7 @@
 package com.library.model.entity;
 
+import org.hibernate.annotations.DynamicUpdate;
+
 import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 
@@ -24,6 +26,8 @@ import lombok.Setter;
 @AllArgsConstructor
 @Setter
 @Getter
+// salva solo i campi cambiati: chi modifica il prezzo non riscrive il proprietario
+@DynamicUpdate
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class Book {
 

@@ -16,6 +16,8 @@ public interface UserServImpl {
 	public int removeUsers(List<String> emails);
 	
 	public UserDtoOut bookAssignment(String email, String title, String isbn);
+
+	public UserDtoOut transferBook(String fromEmail, String toEmail, String isbn);
 	
 	public UserDtoOut removeBook(String email, String bookName);
 		

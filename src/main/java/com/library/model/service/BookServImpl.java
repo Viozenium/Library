@@ -19,9 +19,11 @@ public interface BookServImpl {
 	
 	public void createListBookJson(List<LibroDtoIn> newBooks);
 	
-	public LibroDtoOut removeBookDto (String title, String isbnId);
+	public LibroDtoOut removeBookDto (User user, String title, String isbnId);
 	
 	public LibroDtoOut setUserDto (User user, String title, String isbnId);
+
+	public LibroDtoOut transferBookDto (User from, User to, String isbnId);
 
 	public List<LibroDtoOut> findAllBooks();
 

@@ -28,6 +28,7 @@ import com.library.model.exception.BookAlreadyAssignedException;
 import com.library.model.exception.BookAlreadyExistsException;
 import com.library.model.exception.BookListException;
 import com.library.model.exception.BookNotFoundException;
+import com.library.model.exception.BookNotInPossessionException;
 import com.library.model.exception.InvalidPriceException;
 import com.library.model.exception.IsbnException;
 import com.library.model.exception.LanguageException;
@@ -36,6 +37,8 @@ import com.library.model.exception.TitleException;
 import com.library.model.exception.TypeException;
 import com.library.model.repo.BookRepository;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import jakarta.persistence.criteria.Predicate;
 import jakarta.transaction.Transactional;
 import lombok.extern.slf4j.Slf4j;
@@ -50,6 +53,8 @@ public class BookServ implements BookServImpl{
 
 	@Autowired
 	private BookRepository bookRep;
+	@PersistenceContext
+	private EntityManager em;
 
 // ----------------------------------------------------- BOOK -------------------------------------------------------------
 
@@ -130,6 +135,47 @@ public class BookServ implements BookServImpl{
 	}
 	
 	/**
+	 * Blocca un libro fino alla fine dell'operazione e ne rilegge i dati.
+	 * Una richiesta contemporanea sullo stesso libro aspetta il suo turno
+	 * e trova il proprietario aggiornato.
+	 *
+	 * @param book il libro da bloccare
+	 * @return il libro con i dati aggiornati
+	 * @throws BookNotFoundException se nel frattempo il libro è stato eliminato
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private Book lock(Book book) {
+
+		Book b = bookRep.findWithLockById(book.getId());
+		if (b == null) {
+			log.error("Il libro con codice: " + book.getIdentificativoIsbn() + " è stato eliminato");
+			throw new BookNotFoundException("Libro non trovato");
+		}
+		// il blocco da solo non aggiorna un libro già letto in questa operazione
+		em.refresh(b);
+		return b;
+	}
+
+	/**
+	 * Verifica che un libro appartenga all'utente indicato.
+	 *
+	 * @param book il libro da controllare
+	 * @param user l'utente che dovrebbe possederlo
+	 * @throws BookNotInPossessionException se il libro è disponibile o di un altro utente
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private void checkOwner(Book book, User user) {
+
+		if (book.getProprietario() == null || !book.getProprietario().getId().equals(user.getId())) {
+			log.error("Il libro " + book.getIdentificativoIsbn() + " non è in possesso di " + user.getEmail());
+			throw new BookNotInPossessionException(
+					"Il libro «" + book.getTitolo() + "» non è in possesso di " + user.getEmail());
+		}
+	}
+
+	/**
 	 * Assegna un utente come proprietario di un libro identificato da titolo e ISBN.
 	 * Il libro viene aggiornato e salvato nel repository.
 	 * Un libro già assegnato deve essere prima restituito.
@@ -140,11 +186,11 @@ public class BookServ implements BookServImpl{
 	 * @return l'oggetto {@link Book} aggiornato con il nuovo proprietario
 	 * @throws BookAlreadyAssignedException se il libro ha già un proprietario
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	@Transactional
 	private Book setUser(User user, String title, String isbnId) {
-		Book b = finderType2(title, isbnId);
+		Book b = lock(finderType2(title, isbnId));
 		if (b.getProprietario() != null) {
 			log.error("Il libro " + title + " con codice: " + isbnId + " è già assegnato");
 			throw new BookAlreadyAssignedException("Il libro è già assegnato a un utente");
@@ -159,15 +205,18 @@ public class BookServ implements BookServImpl{
 	 * Rimuove il proprietario da un libro identificato da titolo e ISBN.
 	 * Il libro viene aggiornato e salvato nel repository.
 	 *
+	 * @param user   l'utente che restituisce il libro
 	 * @param title  il titolo del libro
 	 * @param isbnId l'ISBN del libro
 	 * @return l'oggetto {@link Book} aggiornato senza proprietario
+	 * @throws BookNotInPossessionException se il libro non è più dell'utente
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Transactional
-	private Book removeBook(String title, String isbnId) {
-		Book b = finderType2(title, isbnId);
+	private Book removeBook(User user, String title, String isbnId) {
+		Book b = lock(finderType2(title, isbnId));
+		checkOwner(b, user);
 		b.setProprietario(null);
 		log.info(title + " correttamente rimosso");
 		bookRep.save(b);
@@ -654,18 +703,21 @@ public class BookServ implements BookServImpl{
 	/**
 	 * Rimuove il proprietario da un libro identificato da titolo e ISBN, e restituisce un DTO aggiornato.
 	 *
+	 * @param user   l'utente che restituisce il libro
 	 * @param title  il titolo del libro
 	 * @param isbnId l'ISBN del libro
 	 * @return un {@link LibroDtoOut} con il campo proprietario impostato a {@code null}
+	 * @throws BookNotInPossessionException se il libro non è più dell'utente
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	@Override
+	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
-	public LibroDtoOut removeBookDto (String title, String isbnId) {
+	public LibroDtoOut removeBookDto (User user, String title, String isbnId) {
 		
 		LibroDtoOut dto = findBook(title, isbnId);
-		removeBook(title, isbnId).getProprietario();
+		removeBook(user, title, isbnId);
 		dto.setProprietario(null);
 		log.info("Proprietario rimosso: " + dto.getTitolo());
 		return dto;
@@ -680,9 +732,10 @@ public class BookServ implements BookServImpl{
 	 * @param isbnId l'ISBN del libro
 	 * @return un {@link LibroDtoOut} con il campo proprietario aggiornato all'e-mail dell'utente
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	@Override
+	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	public LibroDtoOut setUserDto (User user, String title, String isbnId) {
 		
@@ -692,6 +745,33 @@ public class BookServ implements BookServImpl{
 		
 		log.info("Proprietario: " + dto.getProprietario());
 		return dto;
+	}
+
+	/**
+	 * Passa un libro da un utente a un altro. Il libro non torna mai disponibile,
+	 * quindi nessun altro può prelevarlo durante il passaggio.
+	 *
+	 * @param from   l'utente che possiede il libro
+	 * @param to     l'utente che lo riceve
+	 * @param isbnId l'ISBN del libro
+	 * @return un {@link LibroDtoOut} con il nuovo proprietario
+	 * @throws BookNotFoundException se il libro non esiste
+	 * @throws BookNotInPossessionException se il libro non è di chi lo cede
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Override
+	@Transactional
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
+	public LibroDtoOut transferBookDto (User from, User to, String isbnId) {
+
+		Book b = lock(findExisting(isbnId));
+		checkOwner(b, from);
+		b.setProprietario(to);
+		bookRep.save(b);
+
+		log.info(b.getTitolo() + " passato da " + from.getEmail() + " a " + to.getEmail());
+		return libroDtoOut(b);
 	}
 	
 

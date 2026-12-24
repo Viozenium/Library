@@ -83,11 +83,40 @@ public class UserServ implements UserServImpl {
 	 * @throws UserNotFoundException se non viene trovato alcun utente con
 	 *                               quell'email
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	private User finder(String email) {
 
-		User user = userRep.findByEmail(email);
+		return checkFound(userRep.findByEmail(email), email);
+	}
+
+	/**
+	 * Come {@code finder}, ma blocca l'utente fino alla fine dell'operazione: le richieste
+	 * contemporanee che cambiano i suoi libri vengono eseguite una alla volta.
+	 *
+	 * @param email l'email dell'utente da cercare
+	 * @return l'oggetto {@code User} corrispondente
+	 * @throws UserNotFoundException se non viene trovato alcun utente con quell'email
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private User finderWithLock(String email) {
+
+		return checkFound(userRep.findWithLockByEmail(email), email);
+	}
+
+	/**
+	 * Segnala un errore se la ricerca di un utente non ha dato risultati.
+	 *
+	 * @param user  risultato della ricerca (può essere null)
+	 * @param email l'email cercata
+	 * @return l'utente trovato
+	 * @throws UserNotFoundException se l'utente non esiste
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private User checkFound(User user, String email) {
+
 		if (user == null) {
 			
 			log.error("Utente con email: " + email + " non risulta registrato");
@@ -108,17 +137,17 @@ public class UserServ implements UserServImpl {
 	 * @return messaggio di conferma dell'operazione
 	 * @throws UserNotFoundException se l'utente non è registrato
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	@Override
 	public String removeUser(String email) {
 
-		User u = finder(email);
+		User u = finderWithLock(email);
 
 		for (int i = 0; i < u.getBooksInPossession().size(); i++) {
-			bs.removeBookDto(u.getBooksInPossession().get(i).getTitolo(),
+			bs.removeBookDto(u, u.getBooksInPossession().get(i).getTitolo(),
 					u.getBooksInPossession().get(i).getIdentificativoIsbn());
 		}
 
@@ -215,26 +244,77 @@ public class UserServ implements UserServImpl {
 	 * @return l'oggetto {@code UserDtoOut} aggiornato dopo l'assegnazione
 	 * @throws MaxBooksException se l'utente ha già raggiunto il limite massimo
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	@Override
 	public UserDtoOut bookAssignment(String email, String title, String isbn) {
 
-		User u = finder(email);
+		User u = finderWithLock(email);
+		checkLimit(u);
 
-		if (u.canBorrowMoreBooks()) {
-			
-			log.error("Utente con email: " + email + " ha superato il massimo numero di libri in possesso");
-			throw new MaxBooksException("Un utente non può avere più di 5 libri.");
-		}
 		UserDtoOut dto = userDtoOut(u);
 		dto.getBooksInPossession().add(bs.setUserDto(u, title, isbn));
 		userRep.save(u);
 		
 		log.info("Dto con email: " + email + " ha prelevato con successo: " + title);
 		return dto;
+	}
+
+	/**
+	 * Passa un libro da un utente a un altro, senza doverlo prima restituire.
+	 * <p>
+	 * Anche chi riceve il libro non può averne più di 5.
+	 * </p>
+	 *
+	 * @param fromEmail l'email dell'utente che possiede il libro
+	 * @param toEmail   l'email dell'utente che lo riceve
+	 * @param isbn      il codice ISBN del libro
+	 * @return l'oggetto {@code UserDtoOut} di chi ha ricevuto il libro
+	 * @throws UserNotFoundException se uno dei due utenti non è registrato
+	 * @throws UserDataException se i due utenti sono la stessa persona
+	 * @throws MaxBooksException se chi riceve ha già raggiunto il limite massimo
+	 * @throws BookNotInPossessionException se il libro non è di chi lo cede
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Transactional
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
+	@Override
+	public UserDtoOut transferBook(String fromEmail, String toEmail, String isbn) {
+
+		User from = finder(fromEmail);
+		User to = finderWithLock(toEmail);
+
+		if (from.getId().equals(to.getId())) {
+			log.error("Passaggio del libro " + isbn + " allo stesso utente: " + toEmail);
+			throw new UserDataException("Il libro va passato a un utente diverso");
+		}
+		checkLimit(to);
+
+		UserDtoOut dto = userDtoOut(to);
+		dto.getBooksInPossession().add(bs.transferBookDto(from, to, isbn));
+
+		log.info("Libro " + isbn + " passato da " + fromEmail + " a " + toEmail);
+		return dto;
+	}
+
+	/**
+	 * Verifica che un utente possa avere un altro libro.
+	 *
+	 * @param user l'utente da controllare
+	 * @throws MaxBooksException se l'utente ha già raggiunto il limite massimo
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private void checkLimit(User user) {
+
+		if (user.canBorrowMoreBooks()) {
+
+			log.error("Utente con email: " + user.getEmail() + " ha superato il massimo numero di libri in possesso");
+			throw new MaxBooksException("Un utente non può avere più di 5 libri.");
+		}
 	}
 
 	/**
@@ -246,19 +326,20 @@ public class UserServ implements UserServImpl {
 	 * @throws BookNotInPossessionException se il libro non è tra quelli in possesso
 	 *                                      dell'utente
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	@Override
 	public UserDtoOut removeBook(String email, String bookName) {
 
-		UserDtoOut u = findUser(email);
+		User user = finder(email);
+		UserDtoOut u = userDtoOut(user);
 
 		for (int i = 0; i < u.getBooksInPossession().size(); i++) {
 
 			if (u.getBooksInPossession().get(i).getTitolo().equals(bookName)) {
-				bs.removeBookDto(u.getBooksInPossession().get(i).getTitolo(),
+				bs.removeBookDto(user, u.getBooksInPossession().get(i).getTitolo(),
 						u.getBooksInPossession().get(i).getIdentificativoIsbn());
 				u.getBooksInPossession().remove(i);
 				

@@ -317,6 +317,7 @@ function mostraLibro(l) {
 				chi
 					? bottone("Segna come restituito", () => prova(() => restituisci(chi, l)), "principale")
 					: bottone("Assegna a un utente", () => finestraAssegna(l), "principale"),
+				chi ? bottone("Passa a un altro utente", () => finestraPassa(chi, l)) : null,
 				bottone("Modifica", () => finestraModificaLibro(l)),
 				bottone("Elimina", () => finestraEliminaLibro(l), "pericolo")))
 	);
@@ -334,6 +335,28 @@ function finestraAssegna(l) {
 		conferma: async ({ email }) => {
 			await api.utenti.assegna(email, l.titolo, l.identificativoIsbn);
 			avvisa("Libro assegnato a " + email);
+		},
+	});
+}
+
+/** Il libro cambia proprietario senza tornare disponibile. */
+function finestraPassa(chi, l) {
+	apriFinestra({
+		titolo: "Passa «" + l.titolo + "»",
+		testo: "Ora è di " + chi + ". Chi lo riceve non può avere più di " + MAX_LIBRI + " libri.",
+		campi: [{
+			nome: "email", etichetta: "Email di chi lo riceve", type: "email",
+			suggerimenti: async (text) => (await api.utenti.cerca({ text, size: 20 })).content
+				.filter((u) => u.email !== chi)
+				.map((u) => ({
+					value: u.email,
+					label: u.name + " " + u.surname + ", libri: " + (u.booksInPossession || []).length,
+				})),
+		}],
+		pulsante: "Passa il libro",
+		conferma: async ({ email }) => {
+			await api.utenti.passa(chi, email, l.identificativoIsbn);
+			avvisa("«" + l.titolo + "» passato a " + email);
 		},
 	});
 }
@@ -465,7 +488,9 @@ function mostraUtente(u) {
 	const posti = suoi.map((l) => el("li", {},
 		bottone(l.titolo, () => apriLibro(l), "collegamento"),
 		el("span", { textContent: l.autore }),
-		bottone("Restituisci", () => prova(() => restituisci(u.email, l)))));
+		el("div", { className: "azioni" },
+			bottone("Passa", () => finestraPassa(u.email, l)),
+			bottone("Restituisci", () => prova(() => restituisci(u.email, l))))));
 	for (let i = suoi.length; i < MAX_LIBRI; i++) {
 		posti.push(el("li", { className: "libero", textContent: "Posto libero" }));
 	}

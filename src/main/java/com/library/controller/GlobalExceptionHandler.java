@@ -1,5 +1,6 @@
 package com.library.controller;
 
+import org.springframework.dao.ConcurrencyFailureException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
@@ -86,6 +87,21 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	public ProblemDetail dataConflict(DataIntegrityViolationException e) {
 
 		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Dati in conflitto con quelli già presenti");
+	}
+
+	/**
+	 * Un'altra richiesta sta cambiando o ha appena eliminato gli stessi dati: 409.
+	 *
+	 * @param e eccezione sollevata
+	 * @return dettaglio dell'errore
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@ExceptionHandler(ConcurrencyFailureException.class)
+	public ProblemDetail concurrentRequest(ConcurrencyFailureException e) {
+
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
+				"Un'altra richiesta sta modificando gli stessi dati, riprova");
 	}
 
 	/**

@@ -53,6 +53,8 @@ const api = {
 		modifica: (email, json) => chiama("PATCH", "/users/modify/json", { parametri: { email }, json }),
 		assegna: (email, bookName, codiceISBN) =>
 			chiama("PATCH", "/users/buy", { parametri: { email, bookName, codiceISBN } }),
+		passa: (daEmail, aEmail, codiceISBN) =>
+			chiama("PATCH", "/users/transfer", { parametri: { daEmail, aEmail, codiceISBN } }),
 		restituisci: (email, nomeLibro) => chiama("PATCH", "/users/remove", { parametri: { email, nomeLibro } }),
 	},
 	statistiche: () => chiama("GET", "/stats"),

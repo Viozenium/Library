@@ -51,7 +51,7 @@ public class UserController {
 	 * AUDIT TRAIL			<X>	// Storico modifiche dell’utente
 	 * STATISTICHE SISTEMA	<V>
 	 * ENDPOINT TEST		<V>
-	 * CONTROLLO ACQUISTO	<X> // due o più utenti possono prelevare lo stesso libro (scambio di proprietà)
+	 * CONTROLLO ACQUISTO	<V>
 	 */
 
 	@Autowired
@@ -85,6 +85,15 @@ public class UserController {
 
 		return user.bookAssignment(email, bookName, codiceISBN);
 
+	}
+
+	@Operation(summary = "Passa libro", description = "Passa un libro da un utente (daEmail) a un altro (aEmail), "
+			+ "senza doverlo prima restituire. Chi lo riceve non può avere più di 5 libri")
+	@PatchMapping("/transfer")
+	public UserDtoOut transferBook(@RequestParam @NotBlank String daEmail, @RequestParam @NotBlank String aEmail,
+			@RequestParam @NotBlank String codiceISBN) {
+
+		return user.transferBook(daEmail, aEmail, codiceISBN);
 	}
 
 	@Operation(summary = "Elenco utenti", description = "Restituisce tutti gli utenti con i loro libri, ordinati per cognome e nome")

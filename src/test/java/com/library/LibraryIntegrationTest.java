@@ -10,6 +10,15 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -18,6 +27,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.support.TransactionTemplate;
 
 import com.library.model.dto.LibroDtoIn;
 import com.library.model.dto.UserDtoIn;
@@ -26,6 +36,8 @@ import com.library.model.entity.User;
 import com.library.model.exception.BookAlreadyAssignedException;
 import com.library.model.exception.BookAlreadyExistsException;
 import com.library.model.exception.BookNotFoundException;
+import com.library.model.exception.BookNotInPossessionException;
+import com.library.model.exception.MaxBooksException;
 import com.library.model.exception.UserAlreadyExistException;
 import com.library.model.exception.UserNotFoundException;
 import com.library.model.repo.BookRepository;
@@ -52,6 +64,8 @@ class LibraryIntegrationTest {
 	private UserRepository userRep;
 	@Autowired
 	private MockMvc mvc;
+	@Autowired
+	private TransactionTemplate tx;
 
 	private String creaLibro(String titolo) {
 		return books.createDtoInParam(titolo, "Romanzo", "Autore", "Italiano", 10).getIdentificativoIsbn();
@@ -423,6 +437,184 @@ class LibraryIntegrationTest {
 		mvc.perform(patch("/api/users/modify/json").param("email", "eyy").contentType(MediaType.APPLICATION_JSON)
 				.content("{\"name\":\"Nuovo\",\"email\":\"eyy\"}")).andExpect(status().isOk());
 		mvc.perform(delete("/api/users/delete").param("email", "eyy")).andExpect(status().isOk());
+	}
+
+	// ----------------------------------- CONTROLLO ACQUISTO --------------------------------
+
+	private org.springframework.test.web.servlet.ResultActions passa(String da, String a, String isbn) throws Exception {
+		return mvc.perform(patch("/api/users/transfer").param("daEmail", da).param("aEmail", a).param("codiceISBN", isbn));
+	}
+
+	private void creaUtenti(String... emails) {
+		for (String email : emails) {
+			users.createDtoin("Anna", "Rossi", email);
+		}
+	}
+
+	/** Avvia le azioni nello stesso momento e restituisce gli errori di quelle rifiutate. */
+	private static List<Throwable> insieme(List<Callable<?>> azioni) throws Exception {
+		CyclicBarrier via = new CyclicBarrier(azioni.size());
+		List<Throwable> errori = new ArrayList<>();
+		try (ExecutorService pool = Executors.newFixedThreadPool(azioni.size())) {
+			List<Future<?>> esiti = new ArrayList<>();
+			for (Callable<?> azione : azioni) {
+				esiti.add(pool.submit(() -> {
+					via.await();
+					return azione.call();
+				}));
+			}
+			for (Future<?> esito : esiti) {
+				try {
+					esito.get();
+				} catch (ExecutionException e) {
+					errori.add(e.getCause());
+				}
+			}
+		}
+		return errori;
+	}
+
+	private static void tuttiDiTipo(Class<? extends Throwable> tipo, List<Throwable> errori) {
+		errori.forEach(e -> assertEquals(tipo, e.getClass()));
+	}
+
+	@Test
+	void passaggio_cambiaIlProprietario() throws Exception {
+		String isbn = creaLibro("Passaggio");
+		creaUtenti("da@test.it", "a@passaggio.it");
+		users.bookAssignment("da@test.it", "Passaggio", isbn);
+		// i dati in cache devono aggiornarsi
+		books.findBook("Passaggio", isbn);
+		users.findUser("da@test.it");
+		users.findUser("a@passaggio.it");
+
+		passa("da@test.it", "a@passaggio.it", isbn).andExpect(status().isOk())
+				.andExpect(jsonPath("$.email").value("a@passaggio.it"))
+				.andExpect(jsonPath("$.booksInPossession.length()").value(1))
+				.andExpect(jsonPath("$.booksInPossession[0].proprietario").value("a@passaggio.it"));
+
+		assertEquals("a@passaggio.it", books.findBook("Passaggio", isbn).getProprietario());
+		assertEquals(0, users.findUser("da@test.it").getBooksInPossession().size());
+		assertEquals(1, users.findUser("a@passaggio.it").getBooksInPossession().size());
+
+		// chi lo ha ceduto non puo' piu' passarlo ne' restituirlo
+		passa("da@test.it", "a@passaggio.it", isbn).andExpect(status().isConflict());
+		assertThrows(BookNotInPossessionException.class, () -> users.removeBook("da@test.it", "Passaggio"));
+		users.removeBook("a@passaggio.it", "Passaggio");
+		assertEquals("Non venduto", books.findBook("Passaggio", isbn).getProprietario());
+	}
+
+	@Test
+	void passaggio_rifiutaLeRichiesteNonValide() throws Exception {
+		String isbn = creaLibro("Passaggio errori");
+		creaUtenti("p1@test.it", "p2@test.it", "pieno@test.it");
+
+		// nessuno possiede ancora il libro
+		passa("p1@test.it", "p2@test.it", isbn).andExpect(status().isConflict())
+				.andExpect(errore("Il libro \u00abPassaggio errori\u00bb non \u00e8 in possesso di p1@test.it"));
+
+		users.bookAssignment("p1@test.it", "Passaggio errori", isbn);
+		passa("p2@test.it", "pieno@test.it", isbn).andExpect(status().isConflict());
+		passa("p1@test.it", "p1@test.it", isbn).andExpect(status().isBadRequest())
+				.andExpect(errore("Il libro va passato a un utente diverso"));
+		passa("p1@test.it", "manca@test.it", isbn).andExpect(status().isNotFound());
+		passa("manca@test.it", "p2@test.it", isbn).andExpect(status().isNotFound());
+		passa("p1@test.it", "p2@test.it", "MANCA").andExpect(status().isNotFound());
+		passa("p1@test.it", " ", isbn).andExpect(status().isBadRequest());
+
+		for (int i = 0; i < 5; i++) {
+			users.bookAssignment("pieno@test.it", "Passaggio pieno " + i, creaLibro("Passaggio pieno " + i));
+		}
+		passa("p1@test.it", "pieno@test.it", isbn).andExpect(status().isConflict())
+				.andExpect(errore("Un utente non pu\u00f2 avere pi\u00f9 di 5 libri"));
+
+		assertEquals("p1@test.it", books.findBook("Passaggio errori", isbn).getProprietario());
+	}
+
+	@Test
+	void richiesteInsieme_unLibroHaUnSoloProprietario() throws Exception {
+		creaUtenti("i0@test.it", "i1@test.it", "i2@test.it", "i3@test.it");
+		for (int giro = 0; giro < 10; giro++) {
+			String titolo = "Insieme " + giro;
+			String isbn = creaLibro(titolo);
+
+			List<Callable<?>> acquisti = new ArrayList<>();
+			for (int i = 0; i < 4; i++) {
+				String email = "i" + i + "@test.it";
+				acquisti.add(() -> users.bookAssignment(email, titolo, isbn));
+			}
+			List<Throwable> rifiutati = insieme(acquisti);
+			assertEquals(3, rifiutati.size());
+			tuttiDiTipo(BookAlreadyAssignedException.class, rifiutati);
+
+			// il proprietario lo passa a due utenti e lo restituisce, tutto insieme: riesce una cosa sola
+			String chi = books.findBook(titolo, isbn).getProprietario();
+			List<Callable<?>> azioni = new ArrayList<>();
+			for (int i = 0; i < 4 && azioni.size() < 2; i++) {
+				String email = "i" + i + "@test.it";
+				if (!email.equals(chi)) {
+					azioni.add(() -> users.transferBook(chi, email, isbn));
+				}
+			}
+			azioni.add(() -> users.removeBook(chi, titolo));
+			rifiutati = insieme(azioni);
+			assertEquals(2, rifiutati.size());
+			tuttiDiTipo(BookNotInPossessionException.class, rifiutati);
+
+			books.deleteBook(isbn);
+		}
+	}
+
+	@Test
+	void richiesteInsieme_nonSuperanoIlLimiteDiLibri() throws Exception {
+		creaUtenti("cede@test.it");
+		for (int giro = 0; giro < 10; giro++) {
+			String email = "limite" + giro + "@test.it";
+			creaUtenti(email);
+			List<Callable<?>> azioni = new ArrayList<>();
+			for (int i = 0; i < 7; i++) {
+				String titolo = "Limite " + giro + " " + i;
+				String isbn = creaLibro(titolo);
+				if (i < 4) {
+					users.bookAssignment(email, titolo, isbn);
+				} else if (i < 6) {
+					azioni.add(() -> users.bookAssignment(email, titolo, isbn));
+				} else {
+					users.bookAssignment("cede@test.it", titolo, isbn);
+					azioni.add(() -> users.transferBook("cede@test.it", email, isbn));
+				}
+			}
+			List<Throwable> rifiutati = insieme(azioni);
+
+			assertEquals(5, users.findUser(email).getBooksInPossession().size());
+			assertEquals(2, rifiutati.size());
+			tuttiDiTipo(MaxBooksException.class, rifiutati);
+			users.removeUser(email);
+			users.removeUser("cede@test.it");
+			creaUtenti("cede@test.it");
+		}
+	}
+
+	@Test
+	void modificaDelLibro_nonAnnullaUnPassaggioContemporaneo() throws Exception {
+		String isbn = creaLibro("Passaggio e prezzo");
+		creaUtenti("prezzo1@test.it", "prezzo2@test.it");
+		users.bookAssignment("prezzo1@test.it", "Passaggio e prezzo", isbn);
+
+		// il libro viene letto, passa di mano, e solo dopo si salva il nuovo prezzo
+		tx.executeWithoutResult(stato -> {
+			Book letto = bookRep.findByIdentificativoIsbn(isbn);
+			try {
+				assertEquals(List.of(), insieme(List.of(() -> users.transferBook("prezzo1@test.it", "prezzo2@test.it", isbn))));
+			} catch (Exception e) {
+				throw new IllegalStateException(e);
+			}
+			letto.setCosto(42);
+		});
+
+		Book salvato = bookRep.findByIdentificativoIsbn(isbn);
+		assertEquals(42, salvato.getCosto());
+		assertEquals("prezzo2@test.it", salvato.getProprietario().getEmail());
 	}
 
 	// ---------------------------------- CARATTERI SPECIALI ---------------------------------

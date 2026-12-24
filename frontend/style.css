@@ -184,4 +184,5 @@ p.errore { color: var(--rosso); }
 	.copertina strong { font-size: 1.1rem; }
 	li { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0; }
 	li span { grid-row: 2; }
+	li .azioni { grid-column: 1 / -1; }
 }
