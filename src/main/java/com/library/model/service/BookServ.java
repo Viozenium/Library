@@ -2,6 +2,7 @@ package com.library.model.service;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -530,6 +531,30 @@ public class BookServ implements BookServImpl{
 	public Page<LibroDtoOut> searchBooks(LibroFiltro filter, Pageable pageable) {
 
 		return bookRep.findAll(matches(filter), SearchUtils.checkSort(pageable, SORT_FIELDS)).map(this::libroDtoOut);
+	}
+
+	/**
+	 * Esporta in CSV tutti i libri che corrispondono ai filtri, non solo una pagina.
+	 *
+	 * @param filter filtri della ricerca, tutti facoltativi
+	 * @param sort   ordinamento richiesto
+	 * @return contenuto del file CSV
+	 * @throws SortException se il campo di ordinamento non è ammesso
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Override
+	@Transactional
+	public String exportBooks(LibroFiltro filter, Sort sort) {
+
+		List<List<String>> rows = searchBooks(filter, SearchUtils.allResults(sort)).stream()
+				.map(b -> Arrays.asList(b.getTitolo(), b.getAutore(), b.getTipologia(), b.getLinguaggio(),
+						CsvUtils.price(b.getCosto()), b.getIdentificativoIsbn(), b.getProprietario()))
+				.toList();
+
+		log.info("Libri esportati in CSV: " + rows.size());
+		return CsvUtils.toCsv(
+				List.of("Titolo", "Autore", "Tipologia", "Lingua", "Prezzo", "ISBN", "Proprietario"), rows);
 	}
 
 	/**

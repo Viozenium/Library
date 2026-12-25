@@ -1,6 +1,7 @@
 package com.library.model.service;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
@@ -18,6 +19,7 @@ import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
+import com.library.model.dto.LibroDtoOut;
 import com.library.model.dto.UserDtoIn;
 import com.library.model.dto.UserDtoOut;
 import com.library.model.dto.UserFiltro;
@@ -489,6 +491,31 @@ public class UserServ implements UserServImpl {
 	public Page<UserDtoOut> searchUsers(UserFiltro filter, Pageable pageable) {
 
 		return userRep.findAll(matches(filter), SearchUtils.checkSort(pageable, SORT_FIELDS)).map(this::userDtoOut);
+	}
+
+	/**
+	 * Esporta in CSV tutti gli utenti che corrispondono ai filtri, non solo una pagina.
+	 * I titoli dei libri in possesso sono nella stessa cella, separati da " | ".
+	 *
+	 * @param filter filtri della ricerca, tutti facoltativi
+	 * @param sort   ordinamento richiesto
+	 * @return contenuto del file CSV
+	 * @throws SortException se il campo di ordinamento non è ammesso
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Transactional
+	@Override
+	public String exportUsers(UserFiltro filter, Sort sort) {
+
+		List<List<String>> rows = searchUsers(filter, SearchUtils.allResults(sort)).stream()
+				.map(u -> Arrays.asList(u.getName(), u.getSurname(), u.getEmail(),
+						String.valueOf(u.getBooksInPossession().size()),
+						u.getBooksInPossession().stream().map(LibroDtoOut::getTitolo).collect(Collectors.joining(" | "))))
+				.toList();
+
+		log.info("Utenti esportati in CSV: " + rows.size());
+		return CsvUtils.toCsv(List.of("Nome", "Cognome", "Email", "Numero libri", "Libri"), rows);
 	}
 
 	/**

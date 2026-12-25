@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import com.library.model.dto.LibroDtoIn;
 import com.library.model.dto.LibroDtoOut;
@@ -28,6 +29,8 @@ public interface BookServImpl {
 	public List<LibroDtoOut> findAllBooks();
 
 	public Page<LibroDtoOut> searchBooks(LibroFiltro filter, Pageable pageable);
+
+	public String exportBooks(LibroFiltro filter, Sort sort);
 
 	public LibroDtoOut findBook(String title, String isbnId);
 

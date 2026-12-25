@@ -19,6 +19,9 @@ async function chiama(metodo, percorso, { parametri, json } = {}) {
 		throw new Error("Il server non risponde. Controlla che l'applicazione sia avviata.");
 	}
 
+	// un file va salvato così com'è
+	if (risposta.ok && (risposta.headers.get("Content-Type") || "").includes("csv")) return risposta.blob();
+
 	const testo = await risposta.text();
 	const isJson = (risposta.headers.get("Content-Type") || "").includes("json");
 	const corpo = isJson && testo ? JSON.parse(testo) : testo;
@@ -36,6 +39,7 @@ const api = {
 		crea: (parametri) => chiama("POST", "/books/create", { parametri }),
 		creaLista: (json) => chiama("POST", "/books/createList/", { json }),
 		cerca: (parametri) => chiama("GET", "/books/search", { parametri }),
+		esporta: (parametri) => chiama("GET", "/books/export", { parametri }),
 		trova: (title, isbnId) => chiama("GET", "/books/find", { parametri: { title, isbnId } }),
 		elimina: (isbnId) => chiama("DELETE", "/books/remove", { parametri: { isbnId } }),
 		eliminaLista: (json) => chiama("POST", "/books/removeList", { json }),
@@ -47,6 +51,7 @@ const api = {
 		crea: (parametri) => chiama("POST", "/users/create", { parametri }),
 		creaLista: (json) => chiama("POST", "/users/createList", { json }),
 		cerca: (parametri) => chiama("GET", "/users/search", { parametri }),
+		esporta: (parametri) => chiama("GET", "/users/export", { parametri }),
 		trova: (email) => chiama("GET", "/users/find", { parametri: { email } }),
 		elimina: (email) => chiama("DELETE", "/users/delete", { parametri: { email } }),
 		eliminaLista: (json) => chiama("POST", "/users/removeList", { json }),

@@ -4,6 +4,7 @@ import java.util.List;
 
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 
 import com.library.model.dto.UserDtoIn;
 import com.library.model.dto.UserDtoOut;
@@ -28,6 +29,8 @@ public interface UserServImpl {
 	public List<UserDtoOut> findAllUsers();
 
 	public Page<UserDtoOut> searchUsers(UserFiltro filter, Pageable pageable);
+
+	public String exportUsers(UserFiltro filter, Sort sort);
 
 	public UserDtoOut findUser(String email);
 

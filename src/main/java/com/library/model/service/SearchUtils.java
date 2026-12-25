@@ -85,4 +85,17 @@ final class SearchUtils {
 				pageable.getSort().and(Sort.by("id")));
 	}
 
+	/**
+	 * Richiesta che comprende tutti i risultati, senza dividerli in pagine.
+	 *
+	 * @param sort ordinamento richiesto
+	 * @return pagina unica con tutti i risultati
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	static Pageable allResults(Sort sort) {
+
+		return PageRequest.of(0, Integer.MAX_VALUE, sort);
+	}
+
 }

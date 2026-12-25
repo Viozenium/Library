@@ -7,6 +7,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
@@ -787,6 +788,70 @@ class LibraryIntegrationTest {
 		mvc.perform(get("/api/users/search").param("cognome", "cercati").param("sort", "email"))
 				.andExpect(jsonPath("$.content[*].name").value(soloQuesti("Bruno", "Anna")));
 		mvc.perform(get("/api/users/search").param("sort", "booksInPossession")).andExpect(status().isBadRequest());
+	}
+
+	// --------------------------------------- EXPORT CSV ------------------------------------
+
+	/** Scarica il CSV, controlla formato e intestazioni e ne restituisce il testo senza il segno iniziale. */
+	private String esporta(String indirizzo, String file, String... parametri) throws Exception {
+		org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder richiesta = get(indirizzo);
+		for (int i = 0; i < parametri.length; i += 2) {
+			richiesta.param(parametri[i], parametri[i + 1]);
+		}
+		byte[] corpo = mvc.perform(richiesta).andExpect(status().isOk())
+				.andExpect(header().string("Content-Type", "text/csv;charset=UTF-8"))
+				.andExpect(header().string("Content-Disposition", "attachment; filename=\"" + file + "\""))
+				.andReturn().getResponse().getContentAsByteArray();
+		String testo = new String(corpo, java.nio.charset.StandardCharsets.UTF_8);
+		assertEquals('\uFEFF', testo.charAt(0));
+		return testo.substring(1);
+	}
+
+	@Test
+	void exportLibri_rispettaFiltriOrdineECaratteriSpeciali() throws Exception {
+		String titoli = "Titolo;Autore;Tipologia;Lingua;Prezzo;ISBN;Proprietario\r\n";
+		String a = books.createDtoInParam("Perch\u00e9 l'\"isola\"; e poi", "Saggio", "Esportati", "Italiano", 1234.5)
+				.getIdentificativoIsbn();
+		String b = books.createDtoInParam("=1+1", "Saggio", "Esportati", "Italiano", 7).getIdentificativoIsbn();
+		creaUtenti("+csv@test.it");
+		users.bookAssignment("+csv@test.it", "=1+1", b);
+
+		assertEquals(titoli
+				+ "\"Perch\u00e9 l'\"\"isola\"\"; e poi\";Esportati;Saggio;Italiano;1234,50;" + a + ";Non venduto\r\n"
+				+ "'=1+1;Esportati;Saggio;Italiano;7,00;" + b + ";'+csv@test.it\r\n",
+				esporta("/api/books/export", "libri.csv", "author", "esportati", "sort", "costo,desc"));
+		assertEquals(titoli, esporta("/api/books/export", "libri.csv", "text", "non esiste"));
+	}
+
+	@Test
+	void exportLibri_comprendeTutteLePagine() throws Exception {
+		for (int i = 0; i < 105; i++) {
+			books.createDtoInParam("Tanti " + i, "Romanzo", "Centocinque", "Italiano", 10);
+		}
+		// le pagine della ricerca si fermano a 100 elementi
+		assertEquals(106, esporta("/api/books/export", "libri.csv", "author", "centocinque").lines().count());
+	}
+
+	@Test
+	void exportUtenti_elencaILibriInPossesso() throws Exception {
+		users.createDtoin("Zoe", "Csv", "zoe@esporta.it");
+		users.createDtoin("Ugo", "Csv", "ugo@esporta.it");
+		for (String titolo : new String[] { "Esporta uno", "Esporta, due" }) {
+			users.bookAssignment("zoe@esporta.it", titolo, creaLibro(titolo));
+		}
+
+		assertEquals("Nome;Cognome;Email;Numero libri;Libri\r\n"
+				+ "Ugo;Csv;ugo@esporta.it;0;\r\n"
+				+ "Zoe;Csv;zoe@esporta.it;2;Esporta uno | Esporta, due\r\n",
+				esporta("/api/users/export", "utenti.csv", "text", "@esporta.it"));
+	}
+
+	@Test
+	void export_segnalaGliErrori() throws Exception {
+		for (String indirizzo : new String[] { "/api/books/export", "/api/users/export" }) {
+			mvc.perform(get(indirizzo).param("sort", "password").accept("text/csv")).andExpect(status().isBadRequest())
+					.andExpect(errore("Non si pu\u00f2 ordinare per: password"));
+		}
 	}
 
 	@Test

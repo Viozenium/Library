@@ -146,6 +146,19 @@ for (const nome of ["libri", "utenti"]) {
 	$("filtri-" + nome).onsubmit = (evento) => evento.preventDefault();
 }
 
+/** Scarica in CSV tutti i risultati della ricerca, anche quelli delle altre pagine. */
+async function esporta(nome) {
+	const file = await api[nome].esporta(filtri(nome));
+	const link = el("a", { href: URL.createObjectURL(file), download: nome + ".csv" });
+	link.click();
+	setTimeout(() => URL.revokeObjectURL(link.href), 10000);
+	avvisa("File " + nome + ".csv scaricato" + (filtrato(nome) ? ", solo con i risultati della ricerca" : ""));
+}
+
+for (const nome of ["libri", "utenti"]) {
+	$("esporta-" + nome).onclick = () => prova(() => esporta(nome));
+}
+
 /** Colore della copertina: sempre lo stesso per la stessa tipologia. */
 function colore(tipologia = "") {
 	let n = 0;

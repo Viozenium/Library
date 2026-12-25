@@ -5,8 +5,12 @@ import java.util.List;
 import org.springdoc.core.annotations.ParameterObject;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Sort;
 import org.springframework.data.web.PageableDefault;
 import org.springframework.data.web.PagedModel;
+import org.springframework.data.web.SortDefault;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
@@ -38,7 +42,7 @@ public class BookController {
 	 *	UPDATE				<V>
 	 *	DELETE				<V>
 	 * OPERAZIONI BATCH		<V>
-	 * EXPORT CSV			<X>	// Esporta i libri in CSV
+	 * EXPORT CSV			<V>
 	 * PAGINAZIONE & SORT	<V>
 	 * RICERCA AVANZATA		<V>
 	 * VALIDAZIONE INPUT	<V>
@@ -86,6 +90,17 @@ public class BookController {
 			@ParameterObject @PageableDefault(size = 20, sort = "titolo") Pageable pageable) {
 
 		return new PagedModel<>(serv.searchBooks(filter, pageable));
+	}
+
+	@Operation(summary = "Esporta libri in CSV", description = "Scarica un file CSV con tutti i risultati della ricerca, "
+			+ "con gli stessi filtri e ordinamento di /search. Il file si apre direttamente con Excel in italiano")
+	@GetMapping(value = "/export", produces = "text/csv;charset=UTF-8")
+	public ResponseEntity<String> exportBooks(@ParameterObject LibroFiltro filter,
+			@ParameterObject @SortDefault("titolo") Sort sort) {
+
+		return ResponseEntity.ok()
+				.header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"libri.csv\"")
+				.body(serv.exportBooks(filter, sort));
 	}
 
 	@Operation(summary = "Trova libro", description = "Trova il libro con gli stessi campi inseriti")
