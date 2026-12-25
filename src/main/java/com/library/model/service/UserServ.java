@@ -23,6 +23,7 @@ import com.library.model.dto.LibroDtoOut;
 import com.library.model.dto.UserDtoIn;
 import com.library.model.dto.UserDtoOut;
 import com.library.model.dto.UserFiltro;
+import com.library.model.entity.Book;
 import com.library.model.entity.User;
 import com.library.model.exception.BookNotInPossessionException;
 import com.library.model.exception.MaxBooksException;
@@ -139,7 +140,7 @@ public class UserServ implements UserServImpl {
 	 * @return messaggio di conferma dell'operazione
 	 * @throws UserNotFoundException se l'utente non è registrato
 	 * @author Viozenium
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
@@ -148,15 +149,25 @@ public class UserServ implements UserServImpl {
 
 		User u = finderWithLock(email);
 
-		for (int i = 0; i < u.getBooksInPossession().size(); i++) {
-			bs.removeBookDto(u, u.getBooksInPossession().get(i).getTitolo(),
-					u.getBooksInPossession().get(i).getIdentificativoIsbn());
-		}
-
-		u.getBooksInPossession().clear();
+		returnAllBooks(u);
 		userRep.delete(u);
 		log.info("Utente con email: " + email + " rimosso");
 		return "Utente con email: " + email + " rimosso";
+	}
+
+	/**
+	 * Restituisce tutti i libri di un utente, che tornano disponibili.
+	 *
+	 * @param user l'utente, già bloccato con {@code finderWithLock}
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private void returnAllBooks(User user) {
+
+		for (Book b : user.getBooksInPossession()) {
+			bs.removeBookDto(user, b.getTitolo(), b.getIdentificativoIsbn());
+		}
+		user.getBooksInPossession().clear();
 	}
 
 	/**
@@ -352,6 +363,28 @@ public class UserServ implements UserServImpl {
 		}
 		log.error("Il libro " + bookName + " non è in possesso a " + email);
 		throw new BookNotInPossessionException("Errore: il libro non è in possesso dell'utente");
+	}
+
+	/**
+	 * Resetta un utente: restituisce tutti i libri in suo possesso.
+	 * Nome, cognome ed email restano invariati.
+	 *
+	 * @param email l'email dell'utente da resettare
+	 * @return l'oggetto {@code UserDtoOut} aggiornato, senza libri
+	 * @throws UserNotFoundException se l'utente non è registrato
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Transactional
+	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
+	@Override
+	public UserDtoOut resetUser(String email) {
+
+		User user = finderWithLock(email);
+		returnAllBooks(user);
+
+		log.info("Utente con email: " + email + " resettato");
+		return userDtoOut(user);
 	}
 
 	/**

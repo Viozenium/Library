@@ -516,6 +516,7 @@ function mostraUtente(u) {
 			el("ol", {}, ...posti),
 			el("div", { className: "azioni" },
 				suoi.length < MAX_LIBRI ? bottone("Assegna un libro", () => finestraAssegnaA(u), "principale") : null,
+				suoi.length ? bottone("Restituisci tutti i libri", () => finestraRestituisciTutti(u)) : null,
 				bottone("Modifica", () => finestraModificaUtente(u)),
 				bottone("Elimina", () => finestraEliminaUtente(u), "pericolo")))
 	);
@@ -566,6 +567,19 @@ function finestraModificaUtente(u) {
 			const aggiornato = await api.utenti.modifica(u.email, { name: c.nome, surname: c.cognome, email: c.email });
 			aperto.utente = { email: aggiornato.email };
 			avvisa("Utente modificato");
+		},
+	});
+}
+
+function finestraRestituisciTutti(u) {
+	apriFinestra({
+		titolo: "Restituire tutti i libri di " + u.name + " " + u.surname + "?",
+		testo: "Torneranno disponibili: " + u.booksInPossession.map((l) => "«" + l.titolo + "»").join(", ")
+			+ ". Nome, cognome ed email non cambiano.",
+		pulsante: "Restituisci tutti",
+		conferma: async () => {
+			await api.utenti.restituisciTutti(u.email);
+			avvisa("Libri restituiti");
 		},
 	});
 }

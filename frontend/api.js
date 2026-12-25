@@ -61,6 +61,7 @@ const api = {
 		passa: (daEmail, aEmail, codiceISBN) =>
 			chiama("PATCH", "/users/transfer", { parametri: { daEmail, aEmail, codiceISBN } }),
 		restituisci: (email, nomeLibro) => chiama("PATCH", "/users/remove", { parametri: { email, nomeLibro } }),
+		restituisciTutti: (email) => chiama("PATCH", "/users/reset", { parametri: { email } }),
 	},
 	statistiche: () => chiama("GET", "/stats"),
 };

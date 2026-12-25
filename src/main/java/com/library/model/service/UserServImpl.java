@@ -21,6 +21,8 @@ public interface UserServImpl {
 	public UserDtoOut transferBook(String fromEmail, String toEmail, String isbn);
 	
 	public UserDtoOut removeBook(String email, String bookName);
+
+	public UserDtoOut resetUser(String email);
 		
 	public UserDtoOut modifyUserParams(String name, String surname, String email);
 

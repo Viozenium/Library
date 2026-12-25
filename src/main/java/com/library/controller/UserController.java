@@ -51,7 +51,7 @@ public class UserController {
 	 * SUPPORTO LINGUA		<X>	// Supporto multilingua nelle risposte
 	 * PAGINAZIONE & FILTRI	<V>
 	 * VERIFICA ESISTENZA	<V>
-	 * RESET DATI			<X>	// Resetta i dati utente (eccetto email)
+	 * RESET DATI			<V>
 	 * AUDIT TRAIL			<X>	// Storico modifiche dell’utente
 	 * STATISTICHE SISTEMA	<V>
 	 * ENDPOINT TEST		<V>
@@ -173,6 +173,14 @@ public class UserController {
 	public UserDtoOut removeBook(@RequestParam @NotBlank String email, @RequestParam @NotBlank String nomeLibro) {
 
 		return user.removeBook(email, nomeLibro);
+	}
+
+	@Operation(summary = "Resetta utente", description = "Restituisce tutti i libri di un utente. "
+			+ "Nome, cognome ed email restano invariati")
+	@PatchMapping("/reset")
+	public UserDtoOut resetUser(@RequestParam @NotBlank String email) {
+
+		return user.resetUser(email);
 	}
 
 }

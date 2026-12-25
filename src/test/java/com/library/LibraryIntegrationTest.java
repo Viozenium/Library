@@ -440,6 +440,43 @@ class LibraryIntegrationTest {
 		mvc.perform(delete("/api/users/delete").param("email", "eyy")).andExpect(status().isOk());
 	}
 
+	// --------------------------------------- RESET DATI ------------------------------------
+
+	private org.springframework.test.web.servlet.ResultActions resetta(String email) throws Exception {
+		return mvc.perform(patch("/api/users/reset").param("email", email));
+	}
+
+	@Test
+	void reset_restituisceTuttiILibriEMantieneIDati() throws Exception {
+		users.createDtoin("Bea", "Neri", "reset@test.it");
+		users.createDtoin("Ugo", "Verdi", "altro.reset@test.it");
+		// due libri possono avere lo stesso titolo
+		String uno = creaLibro("Reset");
+		String due = books.createDtoInParam("Reset", "Romanzo", "Altro autore", "Italiano", 10).getIdentificativoIsbn();
+		String tre = creaLibro("Reset di un altro");
+		users.bookAssignment("reset@test.it", "Reset", uno);
+		users.bookAssignment("reset@test.it", "Reset", due);
+		users.bookAssignment("altro.reset@test.it", "Reset di un altro", tre);
+		// i dati in cache devono aggiornarsi
+		books.findBook("Reset", uno);
+		users.findUser("reset@test.it");
+
+		// il secondo reset non trova libri, ma non e' un errore
+		for (int i = 0; i < 2; i++) {
+			resetta("reset@test.it").andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Bea"))
+					.andExpect(jsonPath("$.surname").value("Neri")).andExpect(jsonPath("$.email").value("reset@test.it"))
+					.andExpect(jsonPath("$.booksInPossession.length()").value(0));
+		}
+
+		assertEquals(0, users.findUser("reset@test.it").getBooksInPossession().size());
+		assertEquals("Non venduto", books.findBook("Reset", uno).getProprietario());
+		assertEquals("Non venduto", books.findBook("Reset", due).getProprietario());
+		assertEquals("altro.reset@test.it", books.findBook("Reset di un altro", tre).getProprietario());
+
+		resetta("manca@test.it").andExpect(status().isNotFound());
+		resetta(" ").andExpect(status().isBadRequest());
+	}
+
 	// ----------------------------------- CONTROLLO ACQUISTO --------------------------------
 
 	private org.springframework.test.web.servlet.ResultActions passa(String da, String a, String isbn) throws Exception {
