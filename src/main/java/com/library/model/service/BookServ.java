@@ -22,6 +22,7 @@ import org.springframework.stereotype.Service;
 import com.library.model.dto.LibroDtoIn;
 import com.library.model.dto.LibroDtoOut;
 import com.library.model.dto.LibroFiltro;
+import com.library.model.entity.AzioneUtente;
 import com.library.model.entity.Book;
 import com.library.model.entity.User;
 import com.library.model.exception.AuthorException;
@@ -54,6 +55,8 @@ public class BookServ implements BookServImpl{
 
 	@Autowired
 	private BookRepository bookRep;
+	@Autowired
+	private HistoryServ history;
 	@PersistenceContext
 	private EntityManager em;
 
@@ -290,17 +293,34 @@ public class BookServ implements BookServImpl{
 	 * @param isbn identificativo ISBN del libro da eliminare
 	 * @throws BookNotFoundException se il libro non è presente nel sistema
 	 * @author Viozenium
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	@Override
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
 	public void deleteBook(String isbn) {
 
-		Book b = findExisting(isbn);
+		delete(findExisting(isbn));
 		log.info("Libro con codice: " + isbn + " Rimosso");
-		bookRep.delete(b);
 
+	}
+
+	/**
+	 * Elimina un libro. Se qualcuno lo possiede, lo segnala nel suo storico.
+	 *
+	 * @param book il libro da eliminare
+	 * @throws BookNotFoundException se nel frattempo il libro è già stato eliminato
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private void delete(Book book) {
+
+		Book b = lock(book);
+		if (b.getProprietario() != null) {
+			history.registerBook(b.getProprietario(), AzioneUtente.LIBRO_ELIMINATO, b.getTitolo(),
+					b.getIdentificativoIsbn(), null);
+		}
+		bookRep.delete(b);
 	}
 
 	/**
@@ -349,7 +369,7 @@ public class BookServ implements BookServImpl{
 	 * @return numero di libri eliminati
 	 * @throws BookNotFoundException se un libro non è presente nel sistema
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Override
 	@Transactional
@@ -363,7 +383,7 @@ public class BookServ implements BookServImpl{
 				log.error("Libro non presente: " + isbn);
 				throw new BookNotFoundException("Libro non presente nel sistema con ISBN: " + isbn);
 			}
-			bookRep.delete(b);
+			delete(b);
 		}
 		log.info("Libri rimossi: " + unique);
 		return unique.size();

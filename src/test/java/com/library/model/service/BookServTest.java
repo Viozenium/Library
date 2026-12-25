@@ -9,12 +9,15 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.lang.reflect.Proxy;
+
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.MockitoAnnotations;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.test.util.ReflectionTestUtils;
 
 import com.library.model.dto.LibroDtoIn;
 import com.library.model.dto.LibroDtoOut;
@@ -23,6 +26,8 @@ import com.library.model.exception.BookAlreadyExistsException;
 import com.library.model.exception.BookNotFoundException;
 import com.library.model.exception.InvalidPriceException;
 import com.library.model.repo.BookRepository;
+
+import jakarta.persistence.EntityManager;
 
 @SpringBootTest
 public class BookServTest {
@@ -171,6 +176,10 @@ public class BookServTest {
 		String isbn = "isbn-001";
 		Book book = new Book();
 		when(bookRep.findByIdentificativoIsbn(isbn)).thenReturn(book);
+		when(bookRep.findWithLockById(book.getId())).thenReturn(book);
+		// un EntityManager che non fa nulla: Mockito non lo simula con le versioni più recenti di Java
+		ReflectionTestUtils.setField(bookServ, "em", Proxy.newProxyInstance(getClass().getClassLoader(),
+				new Class<?>[] { EntityManager.class }, (proxy, method, args) -> null));
 
 		assertDoesNotThrow(() -> bookServ.deleteBook(isbn));
 		verify(bookRep).delete(book);

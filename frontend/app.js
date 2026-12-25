@@ -81,6 +81,12 @@ async function caricaElenco(nome, pagina = elenchi[nome].pagina) {
 	disegnaElenco(nome);
 }
 
+/** Dati di un utente con le modifiche più recenti del suo storico. */
+async function leggiUtente(email) {
+	const [utente, storico] = await Promise.all([api.utenti.trova(email), api.utenti.storico(email, 0)]);
+	return { ...utente, storico };
+}
+
 /** Rilegge dal server la scheda aperta. */
 async function caricaScheda(nome) {
 	const scelto = aperto[nome];
@@ -89,7 +95,7 @@ async function caricaScheda(nome) {
 		try {
 			return nome === "libro"
 				? await api.libri.trova(scelto.titolo, scelto.isbn)
-				: await api.utenti.trova(scelto.email);
+				: await leggiUtente(scelto.email);
 		} catch (e) {
 			if (e.stato === 404) return null; // eliminato
 			throw e;
@@ -518,8 +524,38 @@ function mostraUtente(u) {
 				suoi.length < MAX_LIBRI ? bottone("Assegna un libro", () => finestraAssegnaA(u), "principale") : null,
 				suoi.length ? bottone("Restituisci tutti i libri", () => finestraRestituisciTutti(u)) : null,
 				bottone("Modifica", () => finestraModificaUtente(u)),
-				bottone("Elimina", () => finestraEliminaUtente(u), "pericolo")))
+				bottone("Elimina", () => finestraEliminaUtente(u), "pericolo")),
+			sezioneStorico(u))
 	);
+}
+
+const dataOra = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeStyle: "short" });
+
+/** Modifiche dell'utente dalla più recente; le più vecchie si caricano solo se richieste. */
+function sezioneStorico({ email, storico }) {
+	const elenco = el("ol");
+	let prossima = 0;
+	const altre = bottone("Mostra le precedenti", () => prova(async () => {
+		altre.disabled = true;
+		try {
+			aggiungi(await api.utenti.storico(email, prossima));
+		} finally {
+			altre.disabled = false;
+		}
+	}));
+	const aggiungi = ({ content, page }) => {
+		elenco.append(...content.map((voce) => el("li", {},
+			el("span", { textContent: voce.descrizione }),
+			el("time", { dateTime: voce.data, textContent: dataOra.format(new Date(voce.data)) }))));
+		prossima = page.number + 1;
+		altre.hidden = prossima >= page.totalPages;
+	};
+	aggiungi(storico);
+
+	return el("div", { className: "storico" },
+		el("h3", { textContent: "Storico" }),
+		elenco.childElementCount ? elenco : el("p", { textContent: "Nessuna modifica registrata finora." }),
+		altre);
 }
 
 function finestraAssegnaA(u) {

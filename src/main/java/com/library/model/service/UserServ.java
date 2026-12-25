@@ -6,6 +6,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
@@ -20,9 +21,11 @@ import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 
 import com.library.model.dto.LibroDtoOut;
+import com.library.model.dto.StoricoDto;
 import com.library.model.dto.UserDtoIn;
 import com.library.model.dto.UserDtoOut;
 import com.library.model.dto.UserFiltro;
+import com.library.model.entity.AzioneUtente;
 import com.library.model.entity.Book;
 import com.library.model.entity.User;
 import com.library.model.exception.BookNotInPossessionException;
@@ -52,6 +55,8 @@ public class UserServ implements UserServImpl {
 	UserRepository userRep;
 	@Autowired
 	BookServ bs;
+	@Autowired
+	HistoryServ history;
 
 // ----------------------------------------------------- USER -------------------------------------------------------------
 
@@ -64,7 +69,7 @@ public class UserServ implements UserServImpl {
 	 * @throws UserAlreadyExistException se un utente con la stessa email esiste già
 	 *                                   nel sistema
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Transactional
 	private void createUser(String name, String surname, String email) {
@@ -76,6 +81,7 @@ public class UserServ implements UserServImpl {
 		}
 		log.info("Utente creato: " + p.toString());
 		userRep.save(p);
+		history.registerEvent(p, AzioneUtente.REGISTRAZIONE);
 	}
 
 	/**
@@ -257,7 +263,7 @@ public class UserServ implements UserServImpl {
 	 * @return l'oggetto {@code UserDtoOut} aggiornato dopo l'assegnazione
 	 * @throws MaxBooksException se l'utente ha già raggiunto il limite massimo
 	 * @author Viozenium
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
@@ -270,6 +276,7 @@ public class UserServ implements UserServImpl {
 		UserDtoOut dto = userDtoOut(u);
 		dto.getBooksInPossession().add(bs.setUserDto(u, title, isbn));
 		userRep.save(u);
+		history.registerBook(u, AzioneUtente.LIBRO_PRESO, title, isbn, null);
 		
 		log.info("Dto con email: " + email + " ha prelevato con successo: " + title);
 		return dto;
@@ -290,7 +297,7 @@ public class UserServ implements UserServImpl {
 	 * @throws MaxBooksException se chi riceve ha già raggiunto il limite massimo
 	 * @throws BookNotInPossessionException se il libro non è di chi lo cede
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
@@ -307,7 +314,10 @@ public class UserServ implements UserServImpl {
 		checkLimit(to);
 
 		UserDtoOut dto = userDtoOut(to);
-		dto.getBooksInPossession().add(bs.transferBookDto(from, to, isbn));
+		LibroDtoOut book = bs.transferBookDto(from, to, isbn);
+		dto.getBooksInPossession().add(book);
+		history.registerBook(from, AzioneUtente.LIBRO_CEDUTO, book.getTitolo(), isbn, to);
+		history.registerBook(to, AzioneUtente.LIBRO_RICEVUTO, book.getTitolo(), isbn, from);
 
 		log.info("Libro " + isbn + " passato da " + fromEmail + " a " + toEmail);
 		return dto;
@@ -339,7 +349,7 @@ public class UserServ implements UserServImpl {
 	 * @throws BookNotInPossessionException se il libro non è tra quelli in possesso
 	 *                                      dell'utente
 	 * @author Viozenium
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
@@ -354,6 +364,8 @@ public class UserServ implements UserServImpl {
 			if (u.getBooksInPossession().get(i).getTitolo().equals(bookName)) {
 				bs.removeBookDto(user, u.getBooksInPossession().get(i).getTitolo(),
 						u.getBooksInPossession().get(i).getIdentificativoIsbn());
+				history.registerBook(user, AzioneUtente.LIBRO_RESTITUITO, bookName,
+						u.getBooksInPossession().get(i).getIdentificativoIsbn(), null);
 				u.getBooksInPossession().remove(i);
 				
 				log.info("libro: " + bookName + " rimosso da: " + email);
@@ -373,7 +385,7 @@ public class UserServ implements UserServImpl {
 	 * @return l'oggetto {@code UserDtoOut} aggiornato, senza libri
 	 * @throws UserNotFoundException se l'utente non è registrato
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
@@ -381,8 +393,14 @@ public class UserServ implements UserServImpl {
 	public UserDtoOut resetUser(String email) {
 
 		User user = finderWithLock(email);
+		List<Book> returned = List.copyOf(user.getBooksInPossession());
 		returnAllBooks(user);
 
+		returned.forEach(b -> history.registerBook(user, AzioneUtente.LIBRO_RESTITUITO, b.getTitolo(),
+				b.getIdentificativoIsbn(), null));
+		if (!returned.isEmpty()) {
+			history.registerEvent(user, AzioneUtente.RESET);
+		}
 		log.info("Utente con email: " + email + " resettato");
 		return userDtoOut(user);
 	}
@@ -453,21 +471,40 @@ public class UserServ implements UserServImpl {
 
 	/**
 	 * Modifica i parametri dell'oggetto {@code User} solo se i valori non sono
-	 * null.
+	 * null, e registra nello storico quelli che cambiano davvero.
 	 *
 	 * @param user    l'oggetto utente da modificare
 	 * @param name    il nuovo nome (può essere null)
 	 * @param surname il nuovo cognome (può essere null)
 	 * @param email   il nuovo indirizzo email (può essere null)
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	private void modifyUser(User user, String name, String surname, String email) {
 
-		Optional.ofNullable(name).ifPresent(user::setNome);
-		Optional.ofNullable(surname).ifPresent(user::setCognome);
-		Optional.ofNullable(email).ifPresent(user::setEmail);
+		change(user, AzioneUtente.NOME_MODIFICATO, user.getNome(), name, user::setNome);
+		change(user, AzioneUtente.COGNOME_MODIFICATO, user.getCognome(), surname, user::setCognome);
+		change(user, AzioneUtente.EMAIL_MODIFICATA, user.getEmail(), email, user::setEmail);
 
+	}
+
+	/**
+	 * Modifica un dato dell'utente e lo registra nello storico, solo se cambia davvero.
+	 *
+	 * @param user     l'utente da modificare
+	 * @param action   il dato da modificare
+	 * @param oldValue valore attuale
+	 * @param newValue valore nuovo (null se non va modificato)
+	 * @param setter   metodo che imposta il nuovo valore
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	private void change(User user, AzioneUtente action, String oldValue, String newValue, Consumer<String> setter) {
+
+		if (newValue != null && !newValue.equals(oldValue)) {
+			setter.accept(newValue);
+			history.registerChange(user, action, oldValue, newValue);
+		}
 	}
 
 	/**
@@ -606,6 +643,24 @@ public class UserServ implements UserServImpl {
 		return userDtoOut(user);
 	}
 
+	/**
+	 * Restituisce una pagina dello storico delle modifiche di un utente, dalla più recente.
+	 *
+	 * @param email l'email dell'utente
+	 * @param page  numero della pagina, a partire da 0
+	 * @param size  numero di voci per pagina
+	 * @return pagina di voci dello storico, vuota se non ce ne sono
+	 * @throws UserNotFoundException se l'utente non è registrato
+	 * @author Viozenium
+	 * @version 1.0.0
+	 */
+	@Transactional
+	@Override
+	public Page<StoricoDto> findHistory(String email, int page, int size) {
+
+		return history.findHistory(finder(email), page, size);
+	}
+
 // ----------------------------------------------------- USERDTOIN --------------------------------------------------------
 
 	/**
@@ -623,9 +678,10 @@ public class UserServ implements UserServImpl {
 	 *                                   utenti
 	 * @throws UserDataException se un dato manca o l'email non è valida
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	@Override
+	@Transactional
 	public UserDtoIn createDtoin(String name, String surname, String email) {
 
 		name = clean(name);

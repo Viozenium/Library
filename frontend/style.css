@@ -145,6 +145,11 @@ dd { margin: 0; overflow-wrap: anywhere; }
 ol { margin: 0; padding: 0; list-style: none; border-top: 1px solid var(--bordo); }
 li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; align-items: center; min-height: 60px; border-bottom: 1px solid var(--bordo); }
 li span, .libero { color: var(--tenue); }
+.storico { display: grid; gap: 12px; justify-items: start; margin-top: 12px; }
+.storico ol { width: 100%; }
+.storico li { grid-template-columns: minmax(0, 1fr) auto; gap: 2px 16px; min-height: 0; padding: 10px 0; }
+.storico li span { grid-row: auto; color: inherit; overflow-wrap: anywhere; }
+.storico time, .storico p { margin: 0; color: var(--tenue); font-size: .9rem; }
 
 /* Statistiche */
 .statistiche { display: grid; gap: 32px; max-width: 1180px; padding: 36px max(5vw, 16px) 80px; }
@@ -185,4 +190,6 @@ p.errore { color: var(--rosso); }
 	li { grid-template-columns: minmax(0, 1fr) auto; padding: 8px 0; }
 	li span { grid-row: 2; }
 	li .azioni { grid-column: 1 / -1; }
+	.storico li { grid-template-columns: minmax(0, 1fr); }
+	.storico li span { grid-row: auto; }
 }

@@ -31,6 +31,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.library.model.dto.LibroDtoIn;
+import com.library.model.dto.StoricoDto;
 import com.library.model.dto.UserDtoIn;
 import com.library.model.entity.Book;
 import com.library.model.entity.User;
@@ -42,6 +43,7 @@ import com.library.model.exception.MaxBooksException;
 import com.library.model.exception.UserAlreadyExistException;
 import com.library.model.exception.UserNotFoundException;
 import com.library.model.repo.BookRepository;
+import com.library.model.repo.UserHistoryRepository;
 import com.library.model.repo.UserRepository;
 import com.library.model.service.BookServ;
 import com.library.model.service.UserServ;
@@ -63,6 +65,8 @@ class LibraryIntegrationTest {
 	private BookRepository bookRep;
 	@Autowired
 	private UserRepository userRep;
+	@Autowired
+	private UserHistoryRepository historyRep;
 	@Autowired
 	private MockMvc mvc;
 	@Autowired
@@ -475,6 +479,108 @@ class LibraryIntegrationTest {
 
 		resetta("manca@test.it").andExpect(status().isNotFound());
 		resetta(" ").andExpect(status().isBadRequest());
+	}
+
+	// ---------------------------------------- STORICO --------------------------------------
+
+	/** Descrizioni delle modifiche di un utente, dalla meno recente. */
+	private List<String> storico(String email) {
+		return users.findHistory(email, 0, 100).stream().map(StoricoDto::getDescrizione).toList().reversed();
+	}
+
+	@Test
+	void storico_registraTutteLeModifiche() {
+		creaUtenti("storia@test.it", "amico@test.it");
+		String uno = creaLibro("Storia uno");
+		String due = creaLibro("Storia due");
+
+		// il cognome resta uguale, quindi non e' una modifica
+		users.modifyUserJson("storia@test.it", new UserDtoIn("Sara", "Rossi", "sara@test.it"));
+		users.modifyUserParams(null, "Neri", "sara@test.it");
+		users.bookAssignment("sara@test.it", "Storia uno", uno);
+		users.transferBook("sara@test.it", "amico@test.it", uno);
+		users.transferBook("amico@test.it", "sara@test.it", uno);
+		users.removeBook("sara@test.it", "Storia uno");
+		users.bookAssignment("sara@test.it", "Storia uno", uno);
+		books.deleteBook(uno);
+		users.bookAssignment("sara@test.it", "Storia due", due);
+		users.resetUser("sara@test.it");
+		users.resetUser("sara@test.it");
+		// chi cambia email si vede con quella attuale
+		users.modifyUserJson("amico@test.it", UserDtoIn.builder().email("amica@test.it").build());
+
+		assertEquals(List.of("Utente registrato",
+				"Nome modificato da \u00abAnna\u00bb a \u00abSara\u00bb",
+				"Email modificata da \u00abstoria@test.it\u00bb a \u00absara@test.it\u00bb",
+				"Cognome modificato da \u00abRossi\u00bb a \u00abNeri\u00bb",
+				"Ha preso \u00abStoria uno\u00bb",
+				"Ha passato \u00abStoria uno\u00bb a amica@test.it",
+				"Ha ricevuto \u00abStoria uno\u00bb da amica@test.it",
+				"Ha restituito \u00abStoria uno\u00bb",
+				"Ha preso \u00abStoria uno\u00bb",
+				"Non ha pi\u00f9 \u00abStoria uno\u00bb: il libro \u00e8 stato eliminato",
+				"Ha preso \u00abStoria due\u00bb",
+				"Ha restituito \u00abStoria due\u00bb",
+				"Reset: restituiti tutti i libri"), storico("sara@test.it"));
+		assertEquals(4, storico("amica@test.it").size());
+	}
+
+	@Test
+	void storico_nonRegistraLeOperazioniFallite() throws Exception {
+		creaUtenti("fallita1@test.it", "fallita2@test.it");
+		String isbn = creaLibro("Fallita");
+		users.bookAssignment("fallita1@test.it", "Fallita", isbn);
+		long prima = historyRep.count();
+
+		assertThrows(BookAlreadyAssignedException.class,
+				() -> users.bookAssignment("fallita2@test.it", "Fallita", isbn));
+		passa("fallita2@test.it", "fallita1@test.it", isbn).andExpect(status().isConflict());
+		invia("/api/books/removeList", "[\"" + isbn + "\",\"MANCA\"]").andExpect(status().isNotFound());
+		invia("/api/users/createList", "[{\"name\":\"Anna\",\"surname\":\"Rossi\",\"email\":\"fallita3@test.it\"},"
+				+ "{\"name\":\"Anna\",\"surname\":\"Rossi\",\"email\":\"pippo\"}]").andExpect(status().isBadRequest());
+
+		assertEquals(prima, historyRep.count());
+	}
+
+	@Test
+	void storico_siEliminaConLUtente() {
+		creaUtenti("resta@test.it", "parte@test.it");
+		String isbn = creaLibro("Addio");
+		users.bookAssignment("resta@test.it", "Addio", isbn);
+		users.transferBook("resta@test.it", "parte@test.it", isbn);
+		long prima = historyRep.count();
+
+		users.removeUser("parte@test.it");
+
+		// spariscono le sue due voci, e la sua email da quelle degli altri
+		assertEquals(prima - 2, historyRep.count());
+		assertEquals("Ha passato \u00abAddio\u00bb a un utente eliminato", storico("resta@test.it").getLast());
+		creaUtenti("parte@test.it");
+		assertEquals(List.of("Utente registrato"), storico("parte@test.it"));
+	}
+
+	@Test
+	void storico_dallaPiuRecenteEAPagine() throws Exception {
+		creaUtenti("pagine@test.it");
+		for (String nome : new String[] { "Bea", "Carla", "Dora" }) {
+			users.modifyUserParams(nome, null, "pagine@test.it");
+		}
+
+		mvc.perform(get("/api/users/history").param("email", "pagine@test.it").param("size", "2"))
+				.andExpect(status().isOk()).andExpect(jsonPath("$.content[*].nuovoValore").value(soloQuesti("Dora", "Carla")))
+				.andExpect(jsonPath("$.content[0].azione").value("NOME_MODIFICATO"))
+				.andExpect(jsonPath("$.content[0].vecchioValore").value("Carla"))
+				.andExpect(jsonPath("$.content[0].libro").doesNotExist())
+				.andExpect(jsonPath("$.page.totalElements").value(4));
+		String data = users.findHistory("pagine@test.it", 0, 1).getContent().get(0).getData().toString();
+		mvc.perform(get("/api/users/history").param("email", "pagine@test.it"))
+				.andExpect(jsonPath("$.content[0].data").value(org.hamcrest.Matchers.startsWith(data.substring(0, 16))));
+
+		mvc.perform(get("/api/users/history").param("email", "manca@test.it")).andExpect(status().isNotFound());
+		for (String[] errato : new String[][] { { "size", "0" }, { "size", "101" }, { "page", "-1" } }) {
+			mvc.perform(get("/api/users/history").param("email", "pagine@test.it").param(errato[0], errato[1]))
+					.andExpect(status().isBadRequest());
+		}
 	}
 
 	// ----------------------------------- CONTROLLO ACQUISTO --------------------------------

@@ -6,6 +6,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Sort;
 
+import com.library.model.dto.StoricoDto;
 import com.library.model.dto.UserDtoIn;
 import com.library.model.dto.UserDtoOut;
 import com.library.model.dto.UserFiltro;
@@ -35,6 +36,8 @@ public interface UserServImpl {
 	public String exportUsers(UserFiltro filter, Sort sort);
 
 	public UserDtoOut findUser(String email);
+
+	public Page<StoricoDto> findHistory(String email, int page, int size);
 
 	public UserDtoIn createDtoin(String name, String surname, String email);
 

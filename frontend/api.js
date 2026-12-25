@@ -53,6 +53,7 @@ const api = {
 		cerca: (parametri) => chiama("GET", "/users/search", { parametri }),
 		esporta: (parametri) => chiama("GET", "/users/export", { parametri }),
 		trova: (email) => chiama("GET", "/users/find", { parametri: { email } }),
+		storico: (email, page) => chiama("GET", "/users/history", { parametri: { email, page, size: 10 } }),
 		elimina: (email) => chiama("DELETE", "/users/delete", { parametri: { email } }),
 		eliminaLista: (json) => chiama("POST", "/users/removeList", { json }),
 		modifica: (email, json) => chiama("PATCH", "/users/modify/json", { parametri: { email }, json }),

@@ -20,6 +20,7 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.library.model.dto.StoricoDto;
 import com.library.model.dto.UserDtoIn;
 import com.library.model.dto.UserDtoOut;
 import com.library.model.dto.UserFiltro;
@@ -29,6 +30,8 @@ import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
 import jakarta.validation.Valid;
+import jakarta.validation.constraints.Max;
+import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Pattern;
 
@@ -52,7 +55,7 @@ public class UserController {
 	 * PAGINAZIONE & FILTRI	<V>
 	 * VERIFICA ESISTENZA	<V>
 	 * RESET DATI			<V>
-	 * AUDIT TRAIL			<X>	// Storico modifiche dell’utente
+	 * AUDIT TRAIL			<V>
 	 * STATISTICHE SISTEMA	<V>
 	 * ENDPOINT TEST		<V>
 	 * CONTROLLO ACQUISTO	<V>
@@ -132,6 +135,16 @@ public class UserController {
 	public UserDtoOut findUser(@RequestParam @NotBlank String email) {
 
 		return user.findUser(email);
+	}
+
+	@Operation(summary = "Storico utente", description = "Elenca le modifiche di un utente dalla più recente: "
+			+ "dati personali e libri presi, passati e restituiti")
+	@GetMapping("/history")
+	public PagedModel<StoricoDto> findHistory(@RequestParam @NotBlank String email,
+			@RequestParam(defaultValue = "0") @Min(0) int page,
+			@RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+
+		return new PagedModel<>(user.findHistory(email, page, size));
 	}
 
 	@Operation(summary = "Rimuovi una persona", description = "rimuovi una persona tramite Email")
