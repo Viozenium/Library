@@ -33,6 +33,7 @@ import com.library.model.exception.TypeException;
 import com.library.model.exception.UserAlreadyExistException;
 import com.library.model.exception.UserDataException;
 import com.library.model.exception.UserNotFoundException;
+import com.library.model.service.Messages;
 
 /**
  * Converte le eccezioni in risposte HTTP con il codice di stato corretto.
@@ -81,12 +82,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	 * @param e eccezione sollevata
 	 * @return dettaglio dell'errore
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@ExceptionHandler(DataIntegrityViolationException.class)
 	public ProblemDetail dataConflict(DataIntegrityViolationException e) {
 
-		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, "Dati in conflitto con quelli già presenti");
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, Messages.get("richiesta.conflitto"));
 	}
 
 	/**
@@ -95,13 +96,12 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	 * @param e eccezione sollevata
 	 * @return dettaglio dell'errore
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@ExceptionHandler(ConcurrencyFailureException.class)
 	public ProblemDetail concurrentRequest(ConcurrencyFailureException e) {
 
-		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT,
-				"Un'altra richiesta sta modificando gli stessi dati, riprova");
+		return ProblemDetail.forStatusAndDetail(HttpStatus.CONFLICT, Messages.get("richiesta.contemporanea"));
 	}
 
 	/**
@@ -145,7 +145,7 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 	 * @param e eccezione sollevata
 	 * @return messaggio per chi ha inviato la richiesta
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	private String describeJsonError(HttpMessageNotReadableException e) {
 		JsonProcessingException error = null;
@@ -156,20 +156,19 @@ public class GlobalExceptionHandler extends ResponseEntityExceptionHandler {
 			}
 		}
 		if (error == null) {
-			return "Il corpo della richiesta manca o non si può leggere";
+			return Messages.get("json.mancante");
 		}
 
 		JsonLocation location = error.getLocation();
 		String where = location == null ? ""
-				: " alla riga " + location.getLineNr() + ", colonna " + location.getColumnNr();
+				: " " + Messages.get("json.posizione", location.getLineNr(), location.getColumnNr());
 		if (!(error instanceof StreamReadException)) {
-			return "Valore non adatto" + where + ": controlla che testi, numeri ed elenchi siano dove previsto";
+			return Messages.get("json.valore", where);
 		}
 		if (error.getOriginalMessage().contains("UTF-8")) {
-			return "Testo non leggibile" + where + ": il JSON deve essere salvato e inviato in UTF-8";
+			return Messages.get("json.codifica", where);
 		}
-		return "JSON non valido" + where + ": controlla virgole, virgolette e barre rovesciate (\\) "
-				+ "vicino a quel punto. L'apostrofo si scrive così com'è, senza barra davanti";
+		return Messages.get("json.sintassi", where);
 	}
 
 }

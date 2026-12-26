@@ -69,7 +69,7 @@ public class UserServ implements UserServImpl {
 	 * @throws UserAlreadyExistException se un utente con la stessa email esiste già
 	 *                                   nel sistema
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	@Transactional
 	private void createUser(String name, String surname, String email) {
@@ -77,7 +77,7 @@ public class UserServ implements UserServImpl {
 
 		if (userRep.existsByEmail(email)) {
 			log.error("Email " + email + " già registrata nel sistema");
-			throw new UserAlreadyExistException("Email Gia registrata.");
+			throw new UserAlreadyExistException(Messages.get("utente.emailEsistente"));
 		}
 		log.info("Utente creato: " + p.toString());
 		userRep.save(p);
@@ -122,14 +122,14 @@ public class UserServ implements UserServImpl {
 	 * @return l'utente trovato
 	 * @throws UserNotFoundException se l'utente non esiste
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	private User checkFound(User user, String email) {
 
 		if (user == null) {
 			
 			log.error("Utente con email: " + email + " non risulta registrato");
-			throw new UserNotFoundException("Utente non registato con la email: " + email);
+			throw new UserNotFoundException(Messages.get("utente.nonRegistrato", email));
 		}
 		log.info("Utente trovato con email. " + email);
 		return user;
@@ -146,7 +146,7 @@ public class UserServ implements UserServImpl {
 	 * @return messaggio di conferma dell'operazione
 	 * @throws UserNotFoundException se l'utente non è registrato
 	 * @author Viozenium
-	 * @version 1.0.3
+	 * @version 1.0.4
 	 */
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
@@ -158,7 +158,7 @@ public class UserServ implements UserServImpl {
 		returnAllBooks(u);
 		userRep.delete(u);
 		log.info("Utente con email: " + email + " rimosso");
-		return "Utente con email: " + email + " rimosso";
+		return Messages.get("conferma.utente.rimosso", email);
 	}
 
 	/**
@@ -205,17 +205,17 @@ public class UserServ implements UserServImpl {
 	 * @param email   l'email dell'utente
 	 * @throws UserDataException se un dato manca o l'email non è valida
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	private void validateUser(String name, String surname, String email) {
 
 		if (name == null || name.isBlank()) {
 			log.error("Il nome inserito non è valido: " + name);
-			throw new UserDataException("Il nome non può essere vuoto");
+			throw new UserDataException(Messages.get("utente.nome"));
 		}
 		if (surname == null || surname.isBlank()) {
 			log.error("Il cognome inserito non è valido: " + surname);
-			throw new UserDataException("Il cognome non può essere vuoto");
+			throw new UserDataException(Messages.get("utente.cognome"));
 		}
 		validateEmail(email);
 	}
@@ -226,13 +226,13 @@ public class UserServ implements UserServImpl {
 	 * @param email email da controllare
 	 * @throws UserDataException se l'email manca o non è valida
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	private void validateEmail(String email) {
 
 		if (email == null || !EMAIL.matcher(email).matches()) {
 			log.error("L'email inserita non è valida: " + email);
-			throw new UserDataException("L'email non è valida, deve essere del tipo nome@dominio.it");
+			throw new UserDataException(Messages.get("utente.email"));
 		}
 	}
 
@@ -297,7 +297,7 @@ public class UserServ implements UserServImpl {
 	 * @throws MaxBooksException se chi riceve ha già raggiunto il limite massimo
 	 * @throws BookNotInPossessionException se il libro non è di chi lo cede
 	 * @author Viozenium
-	 * @version 1.0.1
+	 * @version 1.0.2
 	 */
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
@@ -309,7 +309,7 @@ public class UserServ implements UserServImpl {
 
 		if (from.getId().equals(to.getId())) {
 			log.error("Passaggio del libro " + isbn + " allo stesso utente: " + toEmail);
-			throw new UserDataException("Il libro va passato a un utente diverso");
+			throw new UserDataException(Messages.get("utente.stessoUtente"));
 		}
 		checkLimit(to);
 
@@ -329,14 +329,14 @@ public class UserServ implements UserServImpl {
 	 * @param user l'utente da controllare
 	 * @throws MaxBooksException se l'utente ha già raggiunto il limite massimo
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	private void checkLimit(User user) {
 
 		if (user.canBorrowMoreBooks()) {
 
 			log.error("Utente con email: " + user.getEmail() + " ha superato il massimo numero di libri in possesso");
-			throw new MaxBooksException("Un utente non può avere più di 5 libri.");
+			throw new MaxBooksException(Messages.get("utente.limiteLibri"));
 		}
 	}
 
@@ -349,7 +349,7 @@ public class UserServ implements UserServImpl {
 	 * @throws BookNotInPossessionException se il libro non è tra quelli in possesso
 	 *                                      dell'utente
 	 * @author Viozenium
-	 * @version 1.0.3
+	 * @version 1.0.4
 	 */
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
@@ -374,7 +374,7 @@ public class UserServ implements UserServImpl {
 
 		}
 		log.error("Il libro " + bookName + " non è in possesso a " + email);
-		throw new BookNotInPossessionException("Errore: il libro non è in possesso dell'utente");
+		throw new BookNotInPossessionException(Messages.get("utente.libroNonPosseduto"));
 	}
 
 	/**
@@ -444,7 +444,7 @@ public class UserServ implements UserServImpl {
 	 * @throws UserAlreadyExistException se la nuova email è già usata da un altro utente
 	 * @throws UserDataException se la nuova email non è valida
 	 * @author Viozenium
-	 * @version 1.0.2
+	 * @version 1.0.3
 	 */
 	@Transactional
 	@CacheEvict(cacheNames = {"bookCache", "userCache"}, allEntries = true)
@@ -459,7 +459,7 @@ public class UserServ implements UserServImpl {
 		}
 		if (newEmail != null && !newEmail.equals(user.getEmail()) && userRep.existsByEmail(newEmail)) {
 			log.error("Email " + newEmail + " già registrata nel sistema");
-			throw new UserAlreadyExistException("Email già registrata.");
+			throw new UserAlreadyExistException(Messages.get("utente.emailEsistente"));
 		}
 
 		modifyUser(user, uDtoIn.getName(), uDtoIn.getSurname(), uDtoIn.getEmail());
@@ -572,7 +572,7 @@ public class UserServ implements UserServImpl {
 	 * @return contenuto del file CSV
 	 * @throws SortException se il campo di ordinamento non è ammesso
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Transactional
 	@Override
@@ -585,7 +585,7 @@ public class UserServ implements UserServImpl {
 				.toList();
 
 		log.info("Utenti esportati in CSV: " + rows.size());
-		return CsvUtils.toCsv(List.of("Nome", "Cognome", "Email", "Numero libri", "Libri"), rows);
+		return CsvUtils.toCsv(List.of(Messages.get("csv.utenti").split(";")), rows);
 	}
 
 	/**
@@ -704,7 +704,7 @@ public class UserServ implements UserServImpl {
 	 * @throws UserDataException se un utente contiene dati non validi
 	 * @throws UserAlreadyExistException se un'email è già registrata o ripetuta nella lista
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	@Override
 	@Transactional
@@ -714,15 +714,16 @@ public class UserServ implements UserServImpl {
 		for (UserDtoIn newUser : newUsers) {
 			position++;
 			if (newUser == null) {
-				throw new UserDataException("Utente n. " + position + ": dati mancanti");
+				throw new UserDataException(Messages.get("utente.lista.vuoto", position));
 			}
-			String which = "Utente n. " + position + " («" + newUser.getEmail() + "»): ";
 			try {
 				createDtoin(newUser.getName(), newUser.getSurname(), newUser.getEmail());
 			} catch (UserAlreadyExistException e) {
-				throw new UserAlreadyExistException(which + e.getMessage(), e);
+				throw new UserAlreadyExistException(
+						Messages.get("utente.lista.errore", position, newUser.getEmail(), e.getMessage()), e);
 			} catch (UserDataException e) {
-				throw new UserDataException(which + e.getMessage(), e);
+				throw new UserDataException(
+						Messages.get("utente.lista.errore", position, newUser.getEmail(), e.getMessage()), e);
 			}
 		}
 		return newUsers.size();

@@ -130,30 +130,18 @@ public class HistoryServ implements HistoryServImpl {
 	}
 
 	/**
-	 * Descrive una voce dello storico con una frase.
+	 * Descrive una voce dello storico con una frase, nella lingua della richiesta.
 	 *
 	 * @param h voce da descrivere
 	 * @return descrizione leggibile
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	private String describe(UserHistory h) {
-		String book = "«" + h.getLibro() + "»";
-		String other = h.getAltroUtente() == null ? "un utente eliminato" : h.getAltroUtente().getEmail();
-		String change = " da «" + h.getVecchioValore() + "» a «" + h.getNuovoValore() + "»";
+		String other = h.getAltroUtente() == null ? Messages.get("storico.utenteEliminato")
+				: h.getAltroUtente().getEmail();
 
-		return switch (h.getAzione()) {
-			case REGISTRAZIONE -> "Utente registrato";
-			case NOME_MODIFICATO -> "Nome modificato" + change;
-			case COGNOME_MODIFICATO -> "Cognome modificato" + change;
-			case EMAIL_MODIFICATA -> "Email modificata" + change;
-			case LIBRO_PRESO -> "Ha preso " + book;
-			case LIBRO_CEDUTO -> "Ha passato " + book + " a " + other;
-			case LIBRO_RICEVUTO -> "Ha ricevuto " + book + " da " + other;
-			case LIBRO_RESTITUITO -> "Ha restituito " + book;
-			case LIBRO_ELIMINATO -> "Non ha più " + book + ": il libro è stato eliminato";
-			case RESET -> "Reset: restituiti tutti i libri";
-		};
+		return Messages.get("storico." + h.getAzione(), h.getLibro(), other, h.getVecchioValore(), h.getNuovoValore());
 	}
 
 }

@@ -25,6 +25,7 @@ import com.library.model.dto.LibroDtoIn;
 import com.library.model.dto.LibroDtoOut;
 import com.library.model.dto.LibroFiltro;
 import com.library.model.service.BookServ;
+import com.library.model.service.Messages;
 
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -49,7 +50,7 @@ public class BookController {
 	 * STATISTICHE			<V>
 	 * LOG ATTIVITÀ			<V>
 	 * GESTIONE ERRORI		<V>
-	 * SUPPORTO LINGUA		<X>	// Supporto multilingua nelle risposte
+	 * SUPPORTO LINGUA		<V>
 	 */
 	
 	@Autowired
@@ -73,7 +74,7 @@ public class BookController {
 	public String createListBookJson(@RequestBody List <LibroDtoIn> updatedBook) {
 		serv.createListBookJson(updatedBook);
 		
-		return "Creazione effettuata";
+		return Messages.get("conferma.libri.creati");
 	}
 	
 	@Operation(summary = "Elenco libri", description = "Restituisce tutti i libri, ordinati per titolo")
@@ -115,7 +116,7 @@ public class BookController {
 	public String deleteBook(@RequestParam String isbnId) {
 
 		serv.deleteBook(isbnId);
-		return "Libro con ISBN: " + isbnId + ", rimosso con successo.";
+		return Messages.get("conferma.libro.rimosso", isbnId);
 	}
 
 	@Operation(summary = "Cancella una serie di libri", description = "Cancella tutti i libri con gli ISBN indicati. "
@@ -126,7 +127,7 @@ public class BookController {
 	@PostMapping("/removeList")
 	public String deleteBooks(@RequestBody List<String> isbnList) {
 
-		return "Libri rimossi: " + serv.deleteBooks(isbnList);
+		return Messages.get("conferma.libri.rimossi", serv.deleteBooks(isbnList));
 	}
 
 	@Operation(summary = "Modifica libro", description = "Modifica i campi del libro tramite JSON")

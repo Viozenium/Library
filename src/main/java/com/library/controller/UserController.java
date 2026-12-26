@@ -24,6 +24,7 @@ import com.library.model.dto.StoricoDto;
 import com.library.model.dto.UserDtoIn;
 import com.library.model.dto.UserDtoOut;
 import com.library.model.dto.UserFiltro;
+import com.library.model.service.Messages;
 import com.library.model.service.UserServ;
 
 import io.swagger.v3.oas.annotations.Operation;
@@ -51,7 +52,7 @@ public class UserController {
 	 * VALIDAZIONE INPUT	<V>
 	 * LOG ATTIVITÀ			<V>
 	 * GESTIONE ERRORI		<V>
-	 * SUPPORTO LINGUA		<X>	// Supporto multilingua nelle risposte
+	 * SUPPORTO LINGUA		<V>
 	 * PAGINAZIONE & FILTRI	<V>
 	 * VERIFICA ESISTENZA	<V>
 	 * RESET DATI			<V>
@@ -82,7 +83,7 @@ public class UserController {
 	@PostMapping("/createList")
 	public String createListUserJson(@RequestBody List<UserDtoIn> newUsers) {
 
-		return "Utenti registrati: " + user.createListUserJson(newUsers);
+		return Messages.get("conferma.utenti.registrati", user.createListUserJson(newUsers));
 	}
 
 	@Operation(summary = "Assegna libro", description = "Assegna un libro a utente indicato")
@@ -162,7 +163,7 @@ public class UserController {
 	@PostMapping("/removeList")
 	public String removeUsers(@RequestBody List<String> emails) {
 
-		return "Utenti rimossi: " + user.removeUsers(emails);
+		return Messages.get("conferma.utenti.rimossi", user.removeUsers(emails));
 	}
 
 	@Operation(summary = "Modifica parametri", description = "modifica i parametri di una persona tramite Json")

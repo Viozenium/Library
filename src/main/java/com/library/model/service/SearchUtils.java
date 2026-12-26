@@ -71,13 +71,13 @@ final class SearchUtils {
 	 * @return pagina con l'ordinamento completo
 	 * @throws SortException se il campo di ordinamento non è ammesso
 	 * @author Viozenium
-	 * @version 1.0.0
+	 * @version 1.0.1
 	 */
 	static Pageable checkSort(Pageable pageable, Set<String> allowed) {
 		for (Sort.Order order : pageable.getSort()) {
 			if (!allowed.contains(order.getProperty())) {
-				throw new SortException("Non si può ordinare per: " + order.getProperty()
-						+ ". Campi ammessi: " + String.join(", ", allowed.stream().sorted().toList()));
+				throw new SortException(Messages.get("richiesta.ordinamento", order.getProperty(),
+						String.join(", ", allowed.stream().sorted().toList())));
 			}
 		}
 

@@ -6,9 +6,10 @@
 /** Esegue la richiesta. In caso di errore lancia il messaggio inviato dal server. */
 async function chiama(metodo, percorso, { parametri, json } = {}) {
 	const query = parametri ? "?" + new URLSearchParams(parametri) : "";
-	const opzioni = { method: metodo };
+	// il server risponde nella lingua della pagina
+	const opzioni = { method: metodo, headers: { "Accept-Language": lingua } };
 	if (json !== undefined) {
-		opzioni.headers = { "Content-Type": "application/json" };
+		opzioni.headers["Content-Type"] = "application/json";
 		opzioni.body = JSON.stringify(json);
 	}
 
@@ -16,7 +17,7 @@ async function chiama(metodo, percorso, { parametri, json } = {}) {
 	try {
 		risposta = await fetch("/api" + percorso + query, opzioni);
 	} catch {
-		throw new Error("Il server non risponde. Controlla che l'applicazione sia avviata.");
+		throw new Error(t("Il server non risponde. Controlla che l'applicazione sia avviata."));
 	}
 
 	// un file va salvato così com'è
@@ -27,7 +28,7 @@ async function chiama(metodo, percorso, { parametri, json } = {}) {
 	const corpo = isJson && testo ? JSON.parse(testo) : testo;
 
 	if (!risposta.ok) {
-		const errore = new Error(corpo?.detail || "Errore del server (" + risposta.status + ")");
+		const errore = new Error(corpo?.detail || t("Errore del server ({0})", risposta.status));
 		errore.stato = risposta.status;
 		throw errore;
 	}

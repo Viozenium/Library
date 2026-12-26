@@ -44,6 +44,10 @@ header a { color: #fff; padding: 10px 14px; border-radius: 6px; text-decoration:
 header a:hover { background: #ffffff26; }
 header a[aria-current] { background: #fff; color: var(--bordeaux); }
 .swagger { margin-left: auto; text-decoration: underline; }
+.lingue { display: flex; gap: 4px; }
+.lingue button { padding: 8px 12px; border-color: transparent; }
+.lingue button:hover { border-color: #fff; }
+.lingue button[aria-pressed="true"] { background: #fff; color: var(--bordeaux); }
 
 /* Scaffale */
 .scaffale {

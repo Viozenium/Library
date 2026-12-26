@@ -2,6 +2,7 @@ package com.library;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -13,26 +14,37 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Properties;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.Callable;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Supplier;
+import java.util.regex.MatchResult;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.core.io.ClassPathResource;
+import org.springframework.core.io.support.PropertiesLoaderUtils;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.http.MediaType;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.support.TransactionTemplate;
 
 import com.library.model.dto.LibroDtoIn;
 import com.library.model.dto.StoricoDto;
 import com.library.model.dto.UserDtoIn;
+import com.library.model.entity.AzioneUtente;
 import com.library.model.entity.Book;
 import com.library.model.entity.User;
 import com.library.model.exception.BookAlreadyAssignedException;
@@ -320,6 +332,10 @@ class LibraryIntegrationTest {
 			docs.andExpect(jsonPath(corpo + ".schema.type").value("array"))
 					.andExpect(jsonPath(corpo + ".example.length()").value(2));
 		}
+		// ogni operazione permette di scegliere la lingua della risposta
+		String lingua = "$.paths['/api/books/all'].get.parameters[0]";
+		docs.andExpect(jsonPath(lingua + ".name").value("Accept-Language"))
+				.andExpect(jsonPath(lingua + ".schema.enum").value(soloQuesti("it", "en")));
 	}
 
 	@Test
@@ -411,7 +427,7 @@ class LibraryIntegrationTest {
 		users.bookAssignment("via1@test.it", "Multipla utenti", isbn);
 
 		invia("/api/users/removeList", "[\"via1@test.it\",\"manca@test.it\"]").andExpect(status().isNotFound())
-				.andExpect(errore("Utente non registato con la email: manca@test.it"));
+				.andExpect(errore("Utente non registrato con la email: manca@test.it"));
 		assertEquals(1, users.findUser("via1@test.it").getBooksInPossession().size());
 
 		invia("/api/users/removeList", "[\"via1@test.it\",\"via2@test.it\",\"via1@test.it\"]").andExpect(status().isOk());
@@ -995,6 +1011,148 @@ class LibraryIntegrationTest {
 			mvc.perform(get(indirizzo).param("sort", "password").accept("text/csv")).andExpect(status().isBadRequest())
 					.andExpect(errore("Non si pu\u00f2 ordinare per: password"));
 		}
+	}
+
+	// ---------------------------------------- LINGUA ---------------------------------------
+
+	/** Risposta alla richiesta con l'intestazione Accept-Language indicata. */
+	private String risposta(String lingua, MockHttpServletRequestBuilder richiesta) throws Exception {
+		return mvc.perform(richiesta.header("Accept-Language", lingua)).andExpect(status().isOk()).andReturn()
+				.getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+	}
+
+	/** Controlla l'errore senza indicare la lingua, poi in inglese. */
+	private void erroreTradotto(Supplier<MockHttpServletRequestBuilder> richiesta, String italiano, String inglese)
+			throws Exception {
+		mvc.perform(richiesta.get()).andExpect(jsonPath("$.detail").value(italiano));
+		mvc.perform(richiesta.get().header("Accept-Language", "en")).andExpect(jsonPath("$.detail").value(inglese));
+	}
+
+	@Test
+	void lingua_sceltaDallaRichiesta() throws Exception {
+		String[][] casi = { { "it", "Libro non trovato" }, { "it-CH", "Libro non trovato" }, { "en", "Book not found" },
+				{ "en-US,en;q=0.9", "Book not found" }, { "fr-FR,en;q=0.5", "Book not found" },
+				{ "fr", "Libro non trovato" } };
+		for (String[] caso : casi) {
+			mvc.perform(get("/api/books/find").param("title", "Manca").param("isbnId", "X")
+					.header("Accept-Language", caso[0])).andExpect(status().isNotFound()).andExpect(errore(caso[1]));
+		}
+	}
+
+	@Test
+	void lingua_traduceLeConferme() throws Exception {
+		assertEquals("Users registered: 1", risposta("en", post("/api/users/createList")
+				.contentType(MediaType.APPLICATION_JSON)
+				.content("[{\"name\":\"Anna\",\"surname\":\"Rossi\",\"email\":\"conferma@test.it\"}]")));
+		assertEquals("User with email: conferma@test.it removed",
+				risposta("en", delete("/api/users/delete").param("email", "conferma@test.it")));
+
+		String isbn = creaLibro("Conferma");
+		assertEquals("Book with ISBN: " + isbn + ", successfully removed.",
+				risposta("en", delete("/api/books/remove").param("isbnId", isbn)));
+		creaLibro("Conferma");
+		assertEquals("Libro con ISBN: " + isbn + ", rimosso con successo.",
+				risposta("it", delete("/api/books/remove").param("isbnId", isbn)));
+	}
+
+	@Test
+	void lingua_traduceGliErrori() throws Exception {
+		erroreTradotto(() -> post("/api/books/createList/").contentType(MediaType.APPLICATION_JSON)
+				.content("[{\"titolo\":\"Uno\",\"tipologia\":\"Romanzo\",\"autore\":\"Autore\",\"linguaggio\":\"Italiano\"}]"),
+				"Libro n. 1 (\u00abUno\u00bb): Il prezzo non \u00e8 valido, deve essere maggiore di 0",
+				"Book no. 1 (\"Uno\"): The price is not valid, it must be greater than 0");
+		erroreTradotto(() -> post("/api/users/create").param("nome", "Anna").param("cognome", "Rossi")
+				.param("email", "pippo"),
+				"L'email non \u00e8 valida, deve essere del tipo nome@dominio.it",
+				"The email is not valid, it must look like name@domain.com");
+		erroreTradotto(() -> post("/api/books/createList/").contentType(MediaType.APPLICATION_JSON).content("[\n,]"),
+				"JSON non valido alla riga 2, colonna 1: controlla virgole, virgolette e barre rovesciate (\\) vicino a "
+						+ "quel punto. L'apostrofo si scrive cos\u00ec com'\u00e8, senza barra davanti",
+				"Invalid JSON at line 2, column 1: check commas, quotes and backslashes (\\) near that point. "
+						+ "An apostrophe is written as it is, with no backslash before it");
+		erroreTradotto(() -> get("/api/users/search").param("sort", "password"),
+				"Non si pu\u00f2 ordinare per: password. Campi ammessi: cognome, email, nome",
+				"Cannot sort by: password. Allowed fields: cognome, email, nome");
+	}
+
+	@Test
+	void lingua_traduceGliErroriDiSpring() throws Exception {
+		erroreTradotto(() -> get("/api/books/find").param("title", "Uno"),
+				"Manca il parametro \u00abisbnId\u00bb", "The parameter \"isbnId\" is missing");
+		erroreTradotto(() -> patch("/api/books/modify/param").param("isbnId", "X").param("price", "dieci"),
+				"Il valore \u00abdieci\u00bb non \u00e8 adatto al parametro \u00abprice\u00bb",
+				"The value \"dieci\" is not suitable for the parameter \"price\"");
+		erroreTradotto(() -> get("/api/users/find").param("email", " "),
+				"Un parametro \u00e8 vuoto o fuori dai limiti consentiti",
+				"A parameter is empty or outside the allowed limits");
+		erroreTradotto(() -> get("/api/books/search").param("minPrice", "dieci"),
+				"Un dato inviato \u00e8 vuoto o non valido", "A submitted value is empty or not valid");
+		erroreTradotto(() -> post("/api/books/all"),
+				"Il metodo POST non \u00e8 ammesso per questo indirizzo", "The method POST is not allowed for this address");
+		erroreTradotto(() -> post("/api/users/createList").contentType(MediaType.TEXT_PLAIN).content("x"),
+				"Il formato \u00abtext/plain;charset=UTF-8\u00bb non \u00e8 ammesso",
+				"The format \"text/plain;charset=UTF-8\" is not allowed");
+		erroreTradotto(() -> get("/api/books/export").accept(MediaType.APPLICATION_JSON),
+				"Il formato richiesto non \u00e8 disponibile, quelli ammessi sono: [text/csv;charset=UTF-8]",
+				"The requested format is not available, the allowed ones are: [text/csv;charset=UTF-8]");
+		erroreTradotto(() -> get("/api/manca"), "Indirizzo inesistente", "Address not found");
+	}
+
+	@Test
+	void lingua_nonSiMescolaNellaCache() throws Exception {
+		String isbn = creaLibro("Cache lingua");
+		// dalla terza richiesta in poi la risposta arriva dalla cache
+		for (String[] caso : new String[][] { { "it", "Non venduto" }, { "en", "Not sold" }, { "it", "Non venduto" },
+				{ "en-GB", "Not sold" } }) {
+			mvc.perform(get("/api/books/find").param("title", "Cache lingua").param("isbnId", isbn)
+					.header("Accept-Language", caso[0])).andExpect(jsonPath("$.proprietario").value(caso[1]));
+		}
+	}
+
+	@Test
+	void lingua_traduceStoricoECsv() throws Exception {
+		creaUtenti("inglese@test.it", "altra@test.it");
+		String titolo = "L'isola {0}"; // apostrofo e graffe non devono confondersi con quelli delle frasi
+		String isbn = creaLibro(titolo);
+		users.modifyUserParams("Sara", null, "inglese@test.it");
+		users.bookAssignment("inglese@test.it", titolo, isbn);
+		users.transferBook("inglese@test.it", "altra@test.it", isbn);
+		users.removeUser("altra@test.it");
+
+		mvc.perform(get("/api/users/history").param("email", "inglese@test.it").header("Accept-Language", "en"))
+				.andExpect(jsonPath("$.content[*].descrizione").value(soloQuesti(
+						"Passed \"L'isola {0}\" to a deleted user", "Took \"L'isola {0}\"",
+						"First name changed from \"Anna\" to \"Sara\"", "User registered")))
+				// i nomi delle azioni servono ai programmi e non cambiano
+				.andExpect(jsonPath("$.content[3].azione").value("REGISTRAZIONE"));
+
+		assertEquals("\uFEFFTitle;Author;Genre;Language;Price;ISBN;Owner\r\n"
+				+ "L'isola {0};Autore;Romanzo;Italiano;10,00;" + isbn + ";Not sold\r\n",
+				risposta("en", get("/api/books/export").param("title", titolo)));
+		assertEquals("\uFEFFFirst name;Last name;Email;Number of books;Books\r\nSara;Rossi;inglese@test.it;0;\r\n",
+				risposta("en", get("/api/users/export").param("email", "inglese@test.it")));
+	}
+
+	@Test
+	void lingua_iDueFileHannoLeStesseVoci() throws Exception {
+		Properties italiano = PropertiesLoaderUtils.loadProperties(new ClassPathResource("messages.properties"));
+		Properties inglese = PropertiesLoaderUtils.loadProperties(new ClassPathResource("messages_en.properties"));
+		assertEquals(new TreeSet<>(italiano.stringPropertyNames()), new TreeSet<>(inglese.stringPropertyNames()));
+
+		for (String voce : italiano.stringPropertyNames()) {
+			assertEquals(segnaposti(italiano.getProperty(voce)), segnaposti(inglese.getProperty(voce)), voce);
+			for (Properties testi : List.of(italiano, inglese)) {
+				// un apostrofo singolo sparirebbe dalla risposta
+				assertEquals(-1, testi.getProperty(voce).replace("''", "").indexOf('\''), voce);
+			}
+		}
+		for (AzioneUtente azione : AzioneUtente.values()) {
+			assertNotNull(italiano.getProperty("storico." + azione), "Manca la frase di " + azione);
+		}
+	}
+
+	private static Set<String> segnaposti(String testo) {
+		return Pattern.compile("\\{\\d}").matcher(testo).results().map(MatchResult::group).collect(Collectors.toSet());
 	}
 
 	@Test

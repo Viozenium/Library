@@ -66,7 +66,7 @@ const filtrato = (nome) => Object.keys(filtri(nome)).some((k) => k !== "sort");
 /** Segnala i filtri attivi che non si vedono quando il riquadro è chiuso. */
 function contaAltriFiltri() {
 	const attivi = Object.keys(filtri("libri")).filter((k) => k !== "sort" && k !== "text").length;
-	$("altri-filtri").textContent = "Altri filtri" + (attivi ? " (attivi: " + attivi + ")" : "");
+	$("altri-filtri").textContent = attivi ? t("Altri filtri (attivi: {0})", attivi) : t("Altri filtri");
 }
 
 /** Legge dal server la pagina richiesta di "libri" o "utenti". */
@@ -121,8 +121,9 @@ function disegnaElenco(nome) {
 		disegnaUtenti();
 	}
 
-	$("conteggio-" + nome).textContent =
-		(nome === "libri" ? "Libri" : "Utenti") + (filtrato(nome) ? " trovati: " : ": ") + totale;
+	$("conteggio-" + nome).textContent = nome === "libri"
+		? t(filtrato(nome) ? "Libri trovati: {0}" : "Libri: {0}", totale)
+		: t(filtrato(nome) ? "Utenti trovati: {0}" : "Utenti: {0}", totale);
 
 	const vai = (testo, nuova, attivo) => {
 		const b = bottone(testo, () => prova(() => caricaElenco(nome, nuova)));
@@ -131,9 +132,9 @@ function disegnaElenco(nome) {
 	};
 	$("pagine-" + nome).hidden = pagine < 2;
 	$("pagine-" + nome).replaceChildren(
-		vai("Precedente", pagina - 1, pagina > 0),
-		el("span", { textContent: "Pagina " + (pagina + 1) + " di " + pagine }),
-		vai("Successiva", pagina + 1, pagina + 1 < pagine));
+		vai(t("Precedente"), pagina - 1, pagina > 0),
+		el("span", { textContent: t("Pagina {0} di {1}", pagina + 1, pagine) }),
+		vai(t("Successiva"), pagina + 1, pagina + 1 < pagine));
 }
 
 /** Esegue la funzione solo quando si smette di scrivere. */
@@ -158,7 +159,8 @@ async function esporta(nome) {
 	const link = el("a", { href: URL.createObjectURL(file), download: nome + ".csv" });
 	link.click();
 	setTimeout(() => URL.revokeObjectURL(link.href), 10000);
-	avvisa("File " + nome + ".csv scaricato" + (filtrato(nome) ? ", solo con i risultati della ricerca" : ""));
+	avvisa(t(filtrato(nome) ? "File {0} scaricato, solo con i risultati della ricerca" : "File {0} scaricato",
+		nome + ".csv"));
 }
 
 for (const nome of ["libri", "utenti"]) {
@@ -188,7 +190,7 @@ let gruppo = [];
 function aggiungiGruppo() {
 	const campi = gruppo.map(({ nome, etichetta, suggerimenti, ...attributi }) => {
 		const input = el("input", { name: nome, required: true, autocomplete: "off", ...attributi });
-		const label = el("label", {}, etichetta, input);
+		const label = el("label", {}, t(etichetta), input);
 		if (suggerimenti) {
 			const elenco = el("datalist", { id: "suggerimenti-" + nome });
 			input.setAttribute("list", elenco.id);
@@ -215,7 +217,7 @@ function elencoScelte(scelte) {
 
 	const righe = scelte.map((s) => casella(s.valore, s.testo, s.nota));
 	const caselle = righe.map((r) => r.querySelector("input"));
-	const tutte = casella("", "Seleziona tutti");
+	const tutte = casella("", t("Seleziona tutti"));
 	const capo = tutte.querySelector("input");
 	capo.onchange = () => caselle.forEach((c) => (c.checked = capo.checked));
 	for (const c of caselle) {
@@ -246,7 +248,7 @@ function apriFinestra({ titolo, testo = "", campi = [], scelte, pulsante, perico
 	invio = () => {
 		if (scelte) {
 			const spuntate = [...$("finestra-campi").querySelectorAll("[name=scelta]:checked")].map((c) => c.value);
-			if (!spuntate.length) throw new Error("Seleziona almeno un elemento.");
+			if (!spuntate.length) throw new Error(t("Seleziona almeno un elemento."));
 			return conferma(spuntate);
 		}
 		const valori = [...$("finestra-campi").children].map((f) =>
@@ -283,8 +285,8 @@ const modificati = (nuovi, vecchi) =>
 
 // --------------------------------------------------------- LIBRI ---------------------------------------------------------
 
-const prezzo = new Intl.NumberFormat("it-IT", { style: "currency", currency: "EUR" });
-const proprietario = (l) => (l.proprietario && l.proprietario !== "Non venduto" ? l.proprietario : null);
+const NON_VENDUTO = ["Non venduto", "Not sold"]; // testo del server per un libro disponibile, nelle due lingue
+const proprietario = (l) => (NON_VENDUTO.includes(l.proprietario) ? null : l.proprietario);
 
 function disegnaLibri() {
 	const { righe } = elenchi.libri;
@@ -298,7 +300,7 @@ function disegnaLibri() {
 	if (!righe.length) {
 		$("scaffale").append(el("p", {
 			textContent: filtrato("libri")
-				? "Nessun libro corrisponde alla ricerca." : "Lo scaffale è vuoto. Crea il primo libro.",
+				? t("Nessun libro corrisponde alla ricerca.") : t("Lo scaffale è vuoto. Crea il primo libro."),
 		}));
 	}
 }
@@ -315,7 +317,7 @@ function apriLibro(l) {
 function mostraLibro(l) {
 	if (!l) {
 		$("dettaglio-libro").replaceChildren(
-			el("p", { className: "vuoto", textContent: "Scegli un libro dallo scaffale per vederne i dettagli." }));
+			el("p", { className: "vuoto", textContent: t("Scegli un libro dallo scaffale per vederne i dettagli.") }));
 		return;
 	}
 	const chi = proprietario(l);
@@ -327,33 +329,33 @@ function mostraLibro(l) {
 		el("div", { className: "scheda" },
 			el("h2", { textContent: l.titolo }),
 			el("dl", {},
-				dato("Autore", l.autore), dato("Tipologia", l.tipologia), dato("Lingua", l.linguaggio),
-				dato("Prezzo", prezzo.format(l.costo)), dato("ISBN", l.identificativoIsbn),
-				dato("Stato", chi
-					? el("span", {}, "Assegnato a ", bottone(chi, () => apriUtente(chi), "collegamento"))
-					: "Disponibile")),
+				dato(t("Autore"), l.autore), dato(t("Tipologia"), l.tipologia), dato(t("Lingua"), l.linguaggio),
+				dato(t("Prezzo"), formati.prezzo.format(l.costo)), dato("ISBN", l.identificativoIsbn),
+				dato(t("Stato"), chi
+					? el("span", {}, t("Assegnato a "), bottone(chi, () => apriUtente(chi), "collegamento"))
+					: t("Disponibile"))),
 			el("div", { className: "azioni" },
 				chi
-					? bottone("Segna come restituito", () => prova(() => restituisci(chi, l)), "principale")
-					: bottone("Assegna a un utente", () => finestraAssegna(l), "principale"),
-				chi ? bottone("Passa a un altro utente", () => finestraPassa(chi, l)) : null,
-				bottone("Modifica", () => finestraModificaLibro(l)),
-				bottone("Elimina", () => finestraEliminaLibro(l), "pericolo")))
+					? bottone(t("Segna come restituito"), () => prova(() => restituisci(chi, l)), "principale")
+					: bottone(t("Assegna a un utente"), () => finestraAssegna(l), "principale"),
+				chi ? bottone(t("Passa a un altro utente"), () => finestraPassa(chi, l)) : null,
+				bottone(t("Modifica"), () => finestraModificaLibro(l)),
+				bottone(t("Elimina"), () => finestraEliminaLibro(l), "pericolo")))
 	);
 }
 
 function finestraAssegna(l) {
 	apriFinestra({
-		titolo: "Assegna «" + l.titolo + "»",
+		titolo: t("Assegna «{0}»", l.titolo),
 		campi: [{
 			nome: "email", etichetta: "Email dell'utente", type: "email",
 			suggerimenti: async (text) => (await api.utenti.cerca({ text, size: 20 })).content
 				.map((u) => ({ value: u.email, label: u.name + " " + u.surname })),
 		}],
-		pulsante: "Assegna",
+		pulsante: t("Assegna"),
 		conferma: async ({ email }) => {
 			await api.utenti.assegna(email, l.titolo, l.identificativoIsbn);
-			avvisa("Libro assegnato a " + email);
+			avvisa(t("Libro assegnato a {0}", email));
 		},
 	});
 }
@@ -361,28 +363,28 @@ function finestraAssegna(l) {
 /** Il libro cambia proprietario senza tornare disponibile. */
 function finestraPassa(chi, l) {
 	apriFinestra({
-		titolo: "Passa «" + l.titolo + "»",
-		testo: "Ora è di " + chi + ". Chi lo riceve non può avere più di " + MAX_LIBRI + " libri.",
+		titolo: t("Passa «{0}»", l.titolo),
+		testo: t("Ora è di {0}. Chi lo riceve non può avere più di {1} libri.", chi, MAX_LIBRI),
 		campi: [{
 			nome: "email", etichetta: "Email di chi lo riceve", type: "email",
 			suggerimenti: async (text) => (await api.utenti.cerca({ text, size: 20 })).content
 				.filter((u) => u.email !== chi)
 				.map((u) => ({
 					value: u.email,
-					label: u.name + " " + u.surname + ", libri: " + (u.booksInPossession || []).length,
+					label: t("{0}, libri: {1}", u.name + " " + u.surname, (u.booksInPossession || []).length),
 				})),
 		}],
-		pulsante: "Passa il libro",
+		pulsante: t("Passa il libro"),
 		conferma: async ({ email }) => {
 			await api.utenti.passa(chi, email, l.identificativoIsbn);
-			avvisa("«" + l.titolo + "» passato a " + email);
+			avvisa(t("«{0}» passato a {1}", l.titolo, email));
 		},
 	});
 }
 
 async function restituisci(email, l) {
 	await api.utenti.restituisci(email, l.titolo);
-	avvisa("«" + l.titolo + "» restituito");
+	avvisa(t("«{0}» restituito", l.titolo));
 	await aggiorna();
 }
 
@@ -392,9 +394,9 @@ function finestraModificaLibro(l) {
 		price: l.costo, isbn: l.identificativoIsbn,
 	};
 	apriFinestra({
-		titolo: "Modifica libro",
+		titolo: t("Modifica libro"),
 		campi: [...CAMPI_LIBRO, { nome: "isbn", etichetta: "ISBN" }].map((c) => ({ ...c, value: vecchi[c.nome] ?? "" })),
-		pulsante: "Salva",
+		pulsante: t("Salva"),
 		conferma: async (nuovi) => {
 			const c = modificati(nuovi, vecchi);
 			if (!Object.keys(c).length) return;
@@ -406,54 +408,54 @@ function finestraModificaLibro(l) {
 					autore: c.author, linguaggio: c.language, costo: c.price,
 				});
 			scegliLibro(aggiornato);
-			avvisa("Libro modificato");
+			avvisa(t("Libro modificato"));
 		},
 	});
 }
 
 function finestraEliminaLibro(l) {
 	apriFinestra({
-		titolo: "Eliminare «" + l.titolo + "»?",
-		testo: "Il libro verrà cancellato dal database. L'operazione non si può annullare.",
-		pulsante: "Elimina",
+		titolo: t("Eliminare «{0}»?", l.titolo),
+		testo: t("Il libro verrà cancellato dal database. L'operazione non si può annullare."),
+		pulsante: t("Elimina"),
 		pericolo: true,
 		conferma: async () => {
 			await api.libri.elimina(l.identificativoIsbn);
-			avvisa("Libro eliminato");
+			avvisa(t("Libro eliminato"));
 		},
 	});
 }
 
 $("nuovo-libro").onclick = () => apriFinestra({
-	titolo: "Nuovo libro",
+	titolo: t("Nuovo libro"),
 	campi: CAMPI_LIBRO,
-	pulsante: "Crea libro",
+	pulsante: t("Crea libro"),
 	conferma: async (valori) => {
 		scegliLibro(await api.libri.crea(valori));
-		avvisa("Libro creato");
+		avvisa(t("Libro creato"));
 	},
 });
 
 $("nuovi-libri").onclick = () => apriFinestra({
-	titolo: "Aggiungi più libri",
-	testo: "Se un libro non è valido, non ne viene salvato nessuno.",
+	titolo: t("Aggiungi più libri"),
+	testo: t("Se un libro non è valido, non ne viene salvato nessuno."),
 	campi: CAMPI_LIBRO,
-	pulsante: "Crea libri",
-	altro: "Aggiungi un altro libro",
+	pulsante: t("Crea libri"),
+	altro: t("Aggiungi un altro libro"),
 	conferma: async (righe) => {
 		await api.libri.creaLista(righe.map((r) => ({
 			titolo: r.title, tipologia: r.type, autore: r.author, linguaggio: r.language, costo: r.price,
 		})));
-		avvisa("Libri creati: " + righe.length);
+		avvisa(t("Libri creati: {0}", righe.length));
 	},
 });
 
 $("elimina-libri").onclick = () => finestraEliminaElenco({
-	titolo: "Elimina più libri",
-	testo: "I libri scelti verranno cancellati dal database. L'operazione non si può annullare.",
+	titolo: t("Elimina più libri"),
+	testo: t("I libri scelti verranno cancellati dal database. L'operazione non si può annullare."),
 	scelte: elenchi.libri.righe.map((l) => ({
 		valore: l.identificativoIsbn, testo: l.titolo,
-		nota: l.autore + (proprietario(l) ? ", assegnato a " + proprietario(l) : ""),
+		nota: proprietario(l) ? t("{0}, assegnato a {1}", l.autore, proprietario(l)) : l.autore,
 	})),
 	elimina: api.libri.eliminaLista,
 });
@@ -461,13 +463,13 @@ $("elimina-libri").onclick = () => finestraEliminaElenco({
 /** Le scelte sono quelle della pagina visibile: ricerca e filtri servono a trovare che cosa eliminare. */
 function finestraEliminaElenco({ titolo, testo, scelte, elimina }) {
 	if (!scelte.length) {
-		avvisa("Non c'è nulla da eliminare in questa pagina.", true);
+		avvisa(t("Non c'è nulla da eliminare in questa pagina."), true);
 		return;
 	}
 	apriFinestra({
 		titolo, scelte,
-		testo: testo + " Qui trovi solo gli elementi della pagina che stai guardando.",
-		pulsante: "Elimina selezionati",
+		testo: testo + " " + t("Qui trovi solo gli elementi della pagina che stai guardando."),
+		pulsante: t("Elimina selezionati"),
 		pericolo: true,
 		conferma: async (valori) => avvisa(await elimina(valori)),
 	});
@@ -485,7 +487,7 @@ function disegnaUtenti() {
 	}));
 	if (!righe.length) {
 		$("elenco-utenti").append(el("p", {
-			textContent: filtrato("utenti") ? "Nessun utente corrisponde alla ricerca." : "Nessun utente registrato.",
+			textContent: filtrato("utenti") ? t("Nessun utente corrisponde alla ricerca.") : t("Nessun utente registrato."),
 		}));
 	}
 }
@@ -500,7 +502,7 @@ function apriUtente(email) {
 function mostraUtente(u) {
 	if (!u) {
 		$("dettaglio-utente").replaceChildren(
-			el("p", { className: "vuoto", textContent: "Scegli un utente dall'elenco per vederne i libri." }));
+			el("p", { className: "vuoto", textContent: t("Scegli un utente dall'elenco per vederne i libri.") }));
 		return;
 	}
 	const suoi = u.booksInPossession || [];
@@ -508,34 +510,32 @@ function mostraUtente(u) {
 		bottone(l.titolo, () => apriLibro(l), "collegamento"),
 		el("span", { textContent: l.autore }),
 		el("div", { className: "azioni" },
-			bottone("Passa", () => finestraPassa(u.email, l)),
-			bottone("Restituisci", () => prova(() => restituisci(u.email, l))))));
+			bottone(t("Passa"), () => finestraPassa(u.email, l)),
+			bottone(t("Restituisci"), () => prova(() => restituisci(u.email, l))))));
 	for (let i = suoi.length; i < MAX_LIBRI; i++) {
-		posti.push(el("li", { className: "libero", textContent: "Posto libero" }));
+		posti.push(el("li", { className: "libero", textContent: t("Posto libero") }));
 	}
 
 	$("dettaglio-utente").replaceChildren(
 		el("div", { className: "scheda tessera" },
 			el("h2", { textContent: u.name + " " + u.surname }),
 			el("p", { textContent: u.email }),
-			el("h3", { textContent: "Libri in possesso: " + suoi.length + " su " + MAX_LIBRI }),
+			el("h3", { textContent: t("Libri in possesso: {0} su {1}", suoi.length, MAX_LIBRI) }),
 			el("ol", {}, ...posti),
 			el("div", { className: "azioni" },
-				suoi.length < MAX_LIBRI ? bottone("Assegna un libro", () => finestraAssegnaA(u), "principale") : null,
-				suoi.length ? bottone("Restituisci tutti i libri", () => finestraRestituisciTutti(u)) : null,
-				bottone("Modifica", () => finestraModificaUtente(u)),
-				bottone("Elimina", () => finestraEliminaUtente(u), "pericolo")),
+				suoi.length < MAX_LIBRI ? bottone(t("Assegna un libro"), () => finestraAssegnaA(u), "principale") : null,
+				suoi.length ? bottone(t("Restituisci tutti i libri"), () => finestraRestituisciTutti(u)) : null,
+				bottone(t("Modifica"), () => finestraModificaUtente(u)),
+				bottone(t("Elimina"), () => finestraEliminaUtente(u), "pericolo")),
 			sezioneStorico(u))
 	);
 }
-
-const dataOra = new Intl.DateTimeFormat("it-IT", { dateStyle: "medium", timeStyle: "short" });
 
 /** Modifiche dell'utente dalla più recente; le più vecchie si caricano solo se richieste. */
 function sezioneStorico({ email, storico }) {
 	const elenco = el("ol");
 	let prossima = 0;
-	const altre = bottone("Mostra le precedenti", () => prova(async () => {
+	const altre = bottone(t("Mostra le precedenti"), () => prova(async () => {
 		altre.disabled = true;
 		try {
 			aggiungi(await api.utenti.storico(email, prossima));
@@ -546,22 +546,22 @@ function sezioneStorico({ email, storico }) {
 	const aggiungi = ({ content, page }) => {
 		elenco.append(...content.map((voce) => el("li", {},
 			el("span", { textContent: voce.descrizione }),
-			el("time", { dateTime: voce.data, textContent: dataOra.format(new Date(voce.data)) }))));
+			el("time", { dateTime: voce.data, textContent: formati.dataOra.format(new Date(voce.data)) }))));
 		prossima = page.number + 1;
 		altre.hidden = prossima >= page.totalPages;
 	};
 	aggiungi(storico);
 
 	return el("div", { className: "storico" },
-		el("h3", { textContent: "Storico" }),
-		elenco.childElementCount ? elenco : el("p", { textContent: "Nessuna modifica registrata finora." }),
+		el("h3", { textContent: t("Storico") }),
+		elenco.childElementCount ? elenco : el("p", { textContent: t("Nessuna modifica registrata finora.") }),
 		altre);
 }
 
 function finestraAssegnaA(u) {
 	let liberi = [];
 	apriFinestra({
-		titolo: "Assegna un libro a " + u.name,
+		titolo: t("Assegna un libro a {0}", u.name),
 		campi: [
 			{
 				nome: "isbn", etichetta: "ISBN (scrivi il titolo per cercarlo)",
@@ -577,10 +577,10 @@ function finestraAssegnaA(u) {
 			},
 			{ nome: "titolo", etichetta: "Titolo" },
 		],
-		pulsante: "Assegna",
+		pulsante: t("Assegna"),
 		conferma: async ({ isbn, titolo }) => {
 			await api.utenti.assegna(u.email, titolo, isbn);
-			avvisa("Libro assegnato");
+			avvisa(t("Libro assegnato"));
 		},
 	});
 }
@@ -594,80 +594,77 @@ const CAMPI_UTENTE = [
 function finestraModificaUtente(u) {
 	const vecchi = { nome: u.name, cognome: u.surname, email: u.email };
 	apriFinestra({
-		titolo: "Modifica utente",
+		titolo: t("Modifica utente"),
 		campi: CAMPI_UTENTE.map((c) => ({ ...c, value: vecchi[c.nome] ?? "" })),
-		pulsante: "Salva",
+		pulsante: t("Salva"),
 		conferma: async (nuovi) => {
 			const c = modificati(nuovi, vecchi);
 			if (!Object.keys(c).length) return;
 			const aggiornato = await api.utenti.modifica(u.email, { name: c.nome, surname: c.cognome, email: c.email });
 			aperto.utente = { email: aggiornato.email };
-			avvisa("Utente modificato");
+			avvisa(t("Utente modificato"));
 		},
 	});
 }
 
 function finestraRestituisciTutti(u) {
 	apriFinestra({
-		titolo: "Restituire tutti i libri di " + u.name + " " + u.surname + "?",
-		testo: "Torneranno disponibili: " + u.booksInPossession.map((l) => "«" + l.titolo + "»").join(", ")
-			+ ". Nome, cognome ed email non cambiano.",
-		pulsante: "Restituisci tutti",
+		titolo: t("Restituire tutti i libri di {0}?", u.name + " " + u.surname),
+		testo: t("Torneranno disponibili: {0}. Nome, cognome ed email non cambiano.",
+			u.booksInPossession.map((l) => t("«{0}»", l.titolo)).join(", ")),
+		pulsante: t("Restituisci tutti"),
 		conferma: async () => {
 			await api.utenti.restituisciTutti(u.email);
-			avvisa("Libri restituiti");
+			avvisa(t("Libri restituiti"));
 		},
 	});
 }
 
 function finestraEliminaUtente(u) {
 	apriFinestra({
-		titolo: "Eliminare " + u.name + " " + u.surname + "?",
-		testo: "I libri in suo possesso torneranno disponibili. L'operazione non si può annullare.",
-		pulsante: "Elimina",
+		titolo: t("Eliminare {0}?", u.name + " " + u.surname),
+		testo: t("I libri in suo possesso torneranno disponibili. L'operazione non si può annullare."),
+		pulsante: t("Elimina"),
 		pericolo: true,
 		conferma: async () => {
 			await api.utenti.elimina(u.email);
-			avvisa("Utente eliminato");
+			avvisa(t("Utente eliminato"));
 		},
 	});
 }
 
 $("nuovo-utente").onclick = () => apriFinestra({
-	titolo: "Nuovo utente",
+	titolo: t("Nuovo utente"),
 	campi: CAMPI_UTENTE,
-	pulsante: "Registra",
+	pulsante: t("Registra"),
 	conferma: async (valori) => {
 		aperto.utente = { email: (await api.utenti.crea(valori)).email };
-		avvisa("Utente registrato");
+		avvisa(t("Utente registrato"));
 	},
 });
 
 $("nuovi-utenti").onclick = () => apriFinestra({
-	titolo: "Aggiungi più utenti",
-	testo: "Se un utente non è valido, non ne viene salvato nessuno.",
+	titolo: t("Aggiungi più utenti"),
+	testo: t("Se un utente non è valido, non ne viene salvato nessuno."),
 	campi: CAMPI_UTENTE,
-	pulsante: "Registra utenti",
-	altro: "Aggiungi un altro utente",
+	pulsante: t("Registra utenti"),
+	altro: t("Aggiungi un altro utente"),
 	conferma: async (righe) => {
 		avvisa(await api.utenti.creaLista(righe.map((r) => ({ name: r.nome, surname: r.cognome, email: r.email }))));
 	},
 });
 
 $("elimina-utenti").onclick = () => finestraEliminaElenco({
-	titolo: "Elimina più utenti",
-	testo: "I libri in loro possesso torneranno disponibili. L'operazione non si può annullare.",
+	titolo: t("Elimina più utenti"),
+	testo: t("I libri in loro possesso torneranno disponibili. L'operazione non si può annullare."),
 	scelte: elenchi.utenti.righe.map((u) => ({
 		valore: u.email, testo: u.name + " " + u.surname,
-		nota: u.email + ", libri: " + (u.booksInPossession || []).length,
+		nota: t("{0}, libri: {1}", u.email, (u.booksInPossession || []).length),
 	})),
 	elimina: api.utenti.eliminaLista,
 });
 
 // ------------------------------------------------------ STATISTICHE -----------------------------------------------------
-
-const intero = new Intl.NumberFormat("it-IT");
-const percentuale = new Intl.NumberFormat("it-IT", { style: "percent", maximumFractionDigits: 1 });
 
 async function caricaStatistiche() {
 	const dati = await ultima("statistiche", api.statistiche);
@@ -675,27 +672,30 @@ async function caricaStatistiche() {
 }
 
 function disegnaStatistiche({ libri, utenti }) {
+	const { prezzo, intero } = formati;
 	const numero = (nome, valore, nota) => el("div", {},
 		el("dt", { textContent: nome }),
 		el("dd", { textContent: valore }),
 		nota ? el("dd", { className: "nota", textContent: nota }) : null);
 
 	$("numeri").replaceChildren(
-		numero("Libri", intero.format(libri.totale),
-			intero.format(libri.assegnati) + " assegnati, " + intero.format(libri.disponibili) + " disponibili"),
-		numero("Utenti", intero.format(utenti.totale), intero.format(utenti.conLibri) + " con almeno un libro"),
-		numero("Prezzo medio", prezzo.format(libri.prezzoMedio),
-			"da " + prezzo.format(libri.prezzoMinimo) + " a " + prezzo.format(libri.prezzoMassimo)),
-		numero("Valore totale", prezzo.format(libri.valoreTotale)));
+		numero(t("Libri"), intero.format(libri.totale),
+			t("{0} assegnati, {1} disponibili", intero.format(libri.assegnati), intero.format(libri.disponibili))),
+		numero(t("Utenti"), intero.format(utenti.totale),
+			t("{0} con almeno un libro", intero.format(utenti.conLibri))),
+		numero(t("Prezzo medio"), prezzo.format(libri.prezzoMedio),
+			t("da {0} a {1}", prezzo.format(libri.prezzoMinimo), prezzo.format(libri.prezzoMassimo))),
+		numero(t("Valore totale"), prezzo.format(libri.valoreTotale)));
 
 	$("classifiche").replaceChildren(
-		classifica("Libri per autore", libri.perAutore, libri.totale),
-		classifica("Libri per tipologia", libri.perTipologia, libri.totale),
-		classifica("Libri per lingua", libri.perLingua, libri.totale));
+		classifica(t("Libri per autore"), libri.perAutore, libri.totale),
+		classifica(t("Libri per tipologia"), libri.perTipologia, libri.totale),
+		classifica(t("Libri per lingua"), libri.perLingua, libri.totale));
 }
 
 /** Barre orizzontali in ordine decrescente, con il valore scritto accanto. */
 function classifica(titolo, voci, totale) {
+	const { intero, percentuale } = formati;
 	const massimo = Math.max(...voci.map((v) => v.totale));
 	const altri = totale - voci.reduce((somma, v) => somma + v.totale, 0);
 	return el("div", {},
@@ -705,12 +705,12 @@ function classifica(titolo, voci, totale) {
 				const barra = el("div", { className: "barra" });
 				// lascia spazio al numero anche alla barra più lunga
 				barra.style.width = (v.totale / massimo) * 85 + "%";
-				return el("li", { title: percentuale.format(v.totale / totale) + " dei libri" },
-					el("span", { textContent: v.nome || "Non indicato" }),
+				return el("li", { title: t("{0} dei libri", percentuale.format(v.totale / totale)) },
+					el("span", { textContent: v.nome || t("Non indicato") }),
 					el("div", { className: "misura" }, barra, el("span", { textContent: intero.format(v.totale) })));
 			}))
-			: el("p", { textContent: "Nessun libro da contare." }),
-		altri > 0 ? el("p", { textContent: "Altri libri fuori classifica: " + intero.format(altri) }) : null);
+			: el("p", { textContent: t("Nessun libro da contare.") }),
+		altri > 0 ? el("p", { textContent: t("Altri libri fuori classifica: {0}", intero.format(altri)) }) : null);
 }
 
 // --------------------------------------------------------- AVVIO ---------------------------------------------------------
@@ -723,6 +723,14 @@ function cambiaSezione() {
 		if (a.hash === scelta) a.setAttribute("aria-current", "page");
 		else a.removeAttribute("aria-current");
 	}
+}
+
+for (const b of document.querySelectorAll("[data-lingua]")) {
+	b.onclick = () => {
+		localStorage.setItem("lingua", b.dataset.lingua);
+		impostaLingua(b.dataset.lingua);
+		prova(aggiorna);
+	};
 }
 
 addEventListener("hashchange", cambiaSezione);

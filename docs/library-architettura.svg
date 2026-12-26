@@ -1,111 +1,162 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1680 1330" width="1680" height="1330" role="img" aria-label="Architettura di Library: il client chiama le API REST, che delegano ai service; i service usano i repository per leggere e scrivere sul database. Le eccezioni diventano risposte HTTP.">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1770 1570" width="1770" height="1570" role="img" aria-label="Architettura di Library: la pagina web e Swagger chiamano le API REST di libri, utenti e statistiche, che delegano ai service; i service registrano lo storico degli utenti e usano i repository per leggere e scrivere sul database. Le eccezioni diventano risposte HTTP, con testi in italiano o in inglese.">
 <defs><marker id="f" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="11" markerHeight="11" markerUnits="userSpaceOnUse" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="#6a5a94"/></marker></defs>
-<rect width="1680" height="1330" fill="#f5f1fd"/>
-<text x="40" y="62" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="34" font-weight="700" fill="#1f1a2e" text-anchor="start">Library</text>
-<text x="40" y="92" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#4d4660" text-anchor="start">Architettura dell&#x27;applicazione</text>
-<rect x="410" y="40" width="840" height="190" rx="20" fill="#e6dcfa" stroke="#b9a6e0" stroke-width="1.5"/>
-<text x="830" y="71" text-anchor="middle" font-size="18" font-weight="600" fill="#5b4391" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif">Client</text>
-<rect x="440" y="94" width="300" height="118" rx="12" fill="#b9a6e0"/><rect x="440" y="90" width="300" height="118" rx="12" fill="#ffffff" stroke="#b9a6e0" stroke-width="1.5"/>
-<text x="460" y="122" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Pagina web</text>
-<text x="460" y="145" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#5b4391" text-anchor="start">frontend/</text>
-<text x="460" y="172" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Servita da Spring su /</text>
-<rect x="920" y="94" width="300" height="118" rx="12" fill="#b9a6e0"/><rect x="920" y="90" width="300" height="118" rx="12" fill="#ffffff" stroke="#b9a6e0" stroke-width="1.5"/>
-<text x="940" y="122" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Swagger UI</text>
-<text x="940" y="145" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#5b4391" text-anchor="start">/swagger-ui/index.html</text>
-<text x="940" y="172" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Documentazione e prove</text>
-<rect x="410" y="320" width="840" height="200" rx="20" fill="#d6e2fb" stroke="#9db6ea" stroke-width="1.5"/>
-<text x="830" y="351" text-anchor="middle" font-size="18" font-weight="600" fill="#2c4f9e" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif">API REST <tspan font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" dx="6">controller/</tspan></text>
-<rect x="440" y="374" width="300" height="128" rx="12" fill="#9db6ea"/><rect x="440" y="370" width="300" height="128" rx="12" fill="#ffffff" stroke="#9db6ea" stroke-width="1.5"/>
-<text x="460" y="402" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">API dei libri</text>
-<text x="460" y="425" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#2c4f9e" text-anchor="start">BookController</text>
-<text x="460" y="452" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Crea, elenca, trova,</text>
-<text x="460" y="474" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">modifica, elimina</text>
-<rect x="920" y="374" width="300" height="128" rx="12" fill="#9db6ea"/><rect x="920" y="370" width="300" height="128" rx="12" fill="#ffffff" stroke="#9db6ea" stroke-width="1.5"/>
-<text x="940" y="402" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">API degli utenti</text>
-<text x="940" y="425" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#2c4f9e" text-anchor="start">UserController</text>
-<text x="940" y="452" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Crea, elenca, trova, modifica,</text>
-<text x="940" y="474" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">elimina, assegna e restituisce</text>
-<rect x="410" y="610" width="840" height="222" rx="20" fill="#f8e4d6" stroke="#dfb596" stroke-width="1.5"/>
-<text x="830" y="641" text-anchor="middle" font-size="18" font-weight="600" fill="#8a4b1f" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif">Logica applicativa <tspan font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" dx="6">model/service/</tspan></text>
-<rect x="440" y="664" width="300" height="150" rx="12" fill="#dfb596"/><rect x="440" y="660" width="300" height="150" rx="12" fill="#ffffff" stroke="#dfb596" stroke-width="1.5"/>
-<text x="460" y="692" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Gestione dei libri</text>
-<text x="460" y="715" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#8a4b1f" text-anchor="start">BookServ</text>
-<text x="460" y="742" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Implementa BookServImpl</text>
-<text x="460" y="764" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Validazione e codici ISBN</text>
-<text x="460" y="786" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Cache: bookCache</text>
-<rect x="920" y="664" width="300" height="150" rx="12" fill="#dfb596"/><rect x="920" y="660" width="300" height="150" rx="12" fill="#ffffff" stroke="#dfb596" stroke-width="1.5"/>
-<text x="940" y="692" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Gestione degli utenti</text>
-<text x="940" y="715" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#8a4b1f" text-anchor="start">UserServ</text>
-<text x="940" y="742" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Implementa UserServImpl</text>
-<text x="940" y="764" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Massimo 5 libri per utente</text>
-<text x="940" y="786" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Cache: userCache</text>
-<rect x="410" y="922" width="840" height="150" rx="20" fill="#d5ebe0" stroke="#98c7af" stroke-width="1.5"/>
-<text x="830" y="953" text-anchor="middle" font-size="18" font-weight="600" fill="#23694a" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif">Accesso ai dati <tspan font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" dx="6">model/repo/</tspan></text>
-<rect x="440" y="976" width="300" height="76" rx="12" fill="#98c7af"/><rect x="440" y="972" width="300" height="76" rx="12" fill="#ffffff" stroke="#98c7af" stroke-width="1.5"/>
-<text x="460" y="1004" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Libri</text>
-<text x="460" y="1027" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#23694a" text-anchor="start">BookRepository</text>
-<rect x="920" y="976" width="300" height="76" rx="12" fill="#98c7af"/><rect x="920" y="972" width="300" height="76" rx="12" fill="#ffffff" stroke="#98c7af" stroke-width="1.5"/>
-<text x="940" y="1004" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Utenti</text>
-<text x="940" y="1027" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#23694a" text-anchor="start">UserRepository</text>
-<rect x="410" y="1150" width="840" height="150" rx="20" fill="#e1e3ea" stroke="#b3b7c6" stroke-width="1.5"/>
-<text x="830" y="1181" text-anchor="middle" font-size="18" font-weight="600" fill="#454b60" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif">Database</text>
-<rect x="440" y="1204" width="300" height="76" rx="12" fill="#b3b7c6"/><rect x="440" y="1200" width="300" height="76" rx="12" fill="#ffffff" stroke="#b3b7c6" stroke-width="1.5"/>
-<text x="460" y="1232" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">PostgreSQL</text>
-<text x="460" y="1255" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#454b60" text-anchor="start">profilo postgres (attivo)</text>
-<rect x="920" y="1204" width="300" height="76" rx="12" fill="#b3b7c6"/><rect x="920" y="1200" width="300" height="76" rx="12" fill="#ffffff" stroke="#b3b7c6" stroke-width="1.5"/>
-<text x="940" y="1232" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">H2</text>
-<text x="940" y="1255" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#454b60" text-anchor="start">profilo h2</text>
-<rect x="40" y="374" width="270" height="150" rx="12" fill="#e3a3a3"/><rect x="40" y="370" width="270" height="150" rx="12" fill="#ffffff" stroke="#e3a3a3" stroke-width="1.5"/>
-<text x="60" y="402" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Gestione degli errori</text>
-<text x="60" y="425" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#983030" text-anchor="start">GlobalExceptionHandler</text>
-<text x="60" y="452" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Trasforma le eccezioni</text>
-<text x="60" y="474" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">in risposte ProblemDetail</text>
-<rect x="40" y="664" width="270" height="150" rx="12" fill="#e3a3a3"/><rect x="40" y="660" width="270" height="150" rx="12" fill="#ffffff" stroke="#e3a3a3" stroke-width="1.5"/>
-<text x="60" y="692" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Eccezioni</text>
-<text x="60" y="715" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#983030" text-anchor="start">model/exception/</text>
-<text x="60" y="742" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">13 eccezioni: dati non</text>
-<text x="60" y="764" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">validi, elementi non trovati,</text>
-<text x="60" y="786" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">conflitti</text>
-<rect x="1370" y="374" width="270" height="128" rx="12" fill="#dcc478"/><rect x="1370" y="370" width="270" height="128" rx="12" fill="#ffffff" stroke="#dcc478" stroke-width="1.5"/>
-<text x="1390" y="402" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">DTO</text>
-<text x="1390" y="425" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#735600" text-anchor="start">model/dto/</text>
-<text x="1390" y="452" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">LibroDtoIn, LibroDtoOut</text>
-<text x="1390" y="474" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">UserDtoIn, UserDtoOut</text>
-<rect x="1370" y="934" width="270" height="128" rx="12" fill="#dcc478"/><rect x="1370" y="930" width="270" height="128" rx="12" fill="#ffffff" stroke="#dcc478" stroke-width="1.5"/>
-<text x="1390" y="962" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Entità</text>
-<text x="1390" y="985" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#735600" text-anchor="start">model/entity/</text>
-<text x="1390" y="1012" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">User e Book</text>
-<text x="1390" y="1034" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Un utente, da 0 a 5 libri</text>
-<path d="M590 230V366" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
-<text x="604" y="281" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">HTTP</text>
-<text x="652" y="281" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">/api/books</text>
-<path d="M590 502V656" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
-<text x="604" y="572" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">delega</text>
-<path d="M590 814V968" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
-<text x="604" y="884" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">legge e scrive</text>
-<path d="M1070 230V366" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
-<text x="1084" y="281" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">HTTP</text>
-<text x="1132" y="281" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">/api/users</text>
-<path d="M1070 502V656" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
-<text x="1084" y="572" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">delega</text>
-<path d="M1070 814V968" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
-<text x="1084" y="884" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">legge e scrive</text>
-<path d="M830 1072V1146" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
-<text x="844" y="1117" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">JPA / Hibernate</text>
-<path d="M920 735H744" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
-<text x="830" y="722" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="middle">assegna e</text>
-<text x="830" y="760" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="middle">restituisce</text>
-<path d="M410 735H314" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
-<text x="362" y="722" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="middle">lancia</text>
-<path d="M175 656V528" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
-<text x="189" y="597" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">intercettate da</text>
-<path d="M175 370V135H406" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
-<text x="189" y="281" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">400, 404, 409</text>
-<path d="M1250 434H1366" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
-<text x="1308" y="421" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="middle">usa</text>
-<path d="M1250 994H1366" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
-<text x="1308" y="981" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="middle">gestisce</text>
-<path d="M1505 926V506" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)" stroke-dasharray="7 6"/>
-<text x="1521" y="712" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">convertite</text>
-<text x="1521" y="734" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">dai service</text>
+<rect width="1770" height="1570" fill="#f5f1fd"/>
+<text x="32" y="62" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="34" font-weight="700" fill="#1f1a2e" text-anchor="start">Library</text>
+<text x="32" y="92" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="18" font-weight="400" fill="#4d4660" text-anchor="start">Architettura dell&#x27;applicazione</text>
+<rect x="356" y="40" width="1058" height="190" rx="20" fill="#e6dcfa" stroke="#b9a6e0" stroke-width="1.5"/>
+<text x="885" y="71" text-anchor="middle" font-size="18" font-weight="600" fill="#5b4391" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif">Client</text>
+<rect x="535" y="90" width="330" height="126" rx="12" fill="#b9a6e0"/><rect x="535" y="86" width="330" height="126" rx="12" fill="#ffffff" stroke="#b9a6e0" stroke-width="1.5"/>
+<text x="555" y="118" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Pagina web</text>
+<text x="555" y="141" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#5b4391" text-anchor="start">frontend/</text>
+<text x="555" y="168" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Servita da Spring su /</text>
+<text x="555" y="190" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">In italiano e in inglese</text>
+<rect x="905" y="90" width="330" height="126" rx="12" fill="#b9a6e0"/><rect x="905" y="86" width="330" height="126" rx="12" fill="#ffffff" stroke="#b9a6e0" stroke-width="1.5"/>
+<text x="925" y="118" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Swagger UI</text>
+<text x="925" y="141" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#5b4391" text-anchor="start">/swagger-ui/index.html</text>
+<text x="925" y="168" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Documentazione e prove</text>
+<rect x="356" y="320" width="1058" height="222" rx="20" fill="#d6e2fb" stroke="#9db6ea" stroke-width="1.5"/>
+<text x="735" y="351" text-anchor="middle" font-size="18" font-weight="600" fill="#2c4f9e" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif">API REST <tspan font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" dx="6">controller/</tspan></text>
+<rect x="380" y="374" width="270" height="150" rx="12" fill="#9db6ea"/><rect x="380" y="370" width="270" height="150" rx="12" fill="#ffffff" stroke="#9db6ea" stroke-width="1.5"/>
+<text x="400" y="402" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">API dei libri</text>
+<text x="400" y="425" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#2c4f9e" text-anchor="start">BookController</text>
+<text x="400" y="452" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Crea, modifica, elimina,</text>
+<text x="400" y="474" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">anche più libri insieme</text>
+<text x="400" y="496" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Cerca ed esporta in CSV</text>
+<rect x="820" y="374" width="270" height="150" rx="12" fill="#9db6ea"/><rect x="820" y="370" width="270" height="150" rx="12" fill="#ffffff" stroke="#9db6ea" stroke-width="1.5"/>
+<text x="840" y="402" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">API degli utenti</text>
+<text x="840" y="425" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#2c4f9e" text-anchor="start">UserController</text>
+<text x="840" y="452" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Crea, cerca, modifica, elimina</text>
+<text x="840" y="474" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Assegna, passa e restituisce</text>
+<text x="840" y="496" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Reset, storico ed export CSV</text>
+<rect x="1120" y="374" width="270" height="150" rx="12" fill="#9db6ea"/><rect x="1120" y="370" width="270" height="150" rx="12" fill="#ffffff" stroke="#9db6ea" stroke-width="1.5"/>
+<text x="1140" y="402" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">API delle statistiche</text>
+<text x="1140" y="425" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#2c4f9e" text-anchor="start">StatsController</text>
+<text x="1140" y="452" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Totali, prezzi e classifiche</text>
+<rect x="356" y="632" width="1058" height="418" rx="20" fill="#f8e4d6" stroke="#dfb596" stroke-width="1.5"/>
+<text x="735" y="663" text-anchor="middle" font-size="18" font-weight="600" fill="#8a4b1f" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif">Logica applicativa <tspan font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" dx="6">model/service/</tspan></text>
+<rect x="380" y="686" width="270" height="150" rx="12" fill="#dfb596"/><rect x="380" y="682" width="270" height="150" rx="12" fill="#ffffff" stroke="#dfb596" stroke-width="1.5"/>
+<text x="400" y="714" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Gestione dei libri</text>
+<text x="400" y="737" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#8a4b1f" text-anchor="start">BookServ</text>
+<text x="400" y="764" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Implementa BookServImpl</text>
+<text x="400" y="786" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Validazione e codici ISBN</text>
+<text x="400" y="808" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Cache: bookCache</text>
+<rect x="820" y="686" width="270" height="150" rx="12" fill="#dfb596"/><rect x="820" y="682" width="270" height="150" rx="12" fill="#ffffff" stroke="#dfb596" stroke-width="1.5"/>
+<text x="840" y="714" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Gestione degli utenti</text>
+<text x="840" y="737" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#8a4b1f" text-anchor="start">UserServ</text>
+<text x="840" y="764" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Implementa UserServImpl</text>
+<text x="840" y="786" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Massimo 5 libri per utente</text>
+<text x="840" y="808" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Cache: userCache</text>
+<rect x="1120" y="686" width="270" height="150" rx="12" fill="#dfb596"/><rect x="1120" y="682" width="270" height="150" rx="12" fill="#ffffff" stroke="#dfb596" stroke-width="1.5"/>
+<text x="1140" y="714" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Statistiche</text>
+<text x="1140" y="737" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#8a4b1f" text-anchor="start">StatsServ</text>
+<text x="1140" y="764" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Implementa StatsServImpl</text>
+<text x="1140" y="786" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">I conti li fa il database</text>
+<rect x="600" y="904" width="270" height="128" rx="12" fill="#dfb596"/><rect x="600" y="900" width="270" height="128" rx="12" fill="#ffffff" stroke="#dfb596" stroke-width="1.5"/>
+<text x="620" y="932" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Storico degli utenti</text>
+<text x="620" y="955" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#8a4b1f" text-anchor="start">HistoryServ</text>
+<text x="620" y="982" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Implementa HistoryServImpl</text>
+<text x="620" y="1004" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Una voce per ogni modifica</text>
+<rect x="1160" y="904" width="230" height="128" rx="12" fill="#dfb596"/><rect x="1160" y="900" width="230" height="128" rx="12" fill="#ffffff" stroke="#dfb596" stroke-width="1.5"/>
+<text x="1180" y="932" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Strumenti comuni</text>
+<text x="1180" y="955" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#8a4b1f" text-anchor="start">SearchUtils, CsvUtils</text>
+<text x="1180" y="982" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Ricerca e file CSV</text>
+<text x="1180" y="1004" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">di libri e utenti</text>
+<rect x="356" y="1140" width="1058" height="168" rx="20" fill="#d5ebe0" stroke="#98c7af" stroke-width="1.5"/>
+<text x="1276" y="1230" text-anchor="middle" font-size="18" font-weight="600" fill="#23694a" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif">Accesso ai dati <tspan font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" dx="6">model/repo/</tspan></text>
+<rect x="415" y="1174" width="200" height="76" rx="12" fill="#98c7af"/><rect x="415" y="1170" width="200" height="76" rx="12" fill="#ffffff" stroke="#98c7af" stroke-width="1.5"/>
+<text x="435" y="1202" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Libri</text>
+<text x="435" y="1225" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#23694a" text-anchor="start">BookRepository</text>
+<rect x="627" y="1174" width="216" height="76" rx="12" fill="#98c7af"/><rect x="627" y="1170" width="216" height="76" rx="12" fill="#ffffff" stroke="#98c7af" stroke-width="1.5"/>
+<text x="647" y="1202" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Storico</text>
+<text x="647" y="1225" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#23694a" text-anchor="start">UserHistoryRepository</text>
+<rect x="855" y="1174" width="200" height="76" rx="12" fill="#98c7af"/><rect x="855" y="1170" width="200" height="76" rx="12" fill="#ffffff" stroke="#98c7af" stroke-width="1.5"/>
+<text x="875" y="1202" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Utenti</text>
+<text x="875" y="1225" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#23694a" text-anchor="start">UserRepository</text>
+<rect x="356" y="1390" width="1058" height="148" rx="20" fill="#e1e3ea" stroke="#b3b7c6" stroke-width="1.5"/>
+<text x="885" y="1421" text-anchor="middle" font-size="18" font-weight="600" fill="#454b60" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif">Database</text>
+<rect x="380" y="1444" width="320" height="76" rx="12" fill="#b3b7c6"/><rect x="380" y="1440" width="320" height="76" rx="12" fill="#ffffff" stroke="#b3b7c6" stroke-width="1.5"/>
+<text x="400" y="1472" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">PostgreSQL</text>
+<text x="400" y="1495" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#454b60" text-anchor="start">profilo postgres (attivo)</text>
+<rect x="725" y="1444" width="320" height="76" rx="12" fill="#b3b7c6"/><rect x="725" y="1440" width="320" height="76" rx="12" fill="#ffffff" stroke="#b3b7c6" stroke-width="1.5"/>
+<text x="745" y="1472" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">H2</text>
+<text x="745" y="1495" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#454b60" text-anchor="start">profilo h2</text>
+<rect x="1070" y="1444" width="320" height="76" rx="12" fill="#b3b7c6"/><rect x="1070" y="1440" width="320" height="76" rx="12" fill="#ffffff" stroke="#b3b7c6" stroke-width="1.5"/>
+<text x="1090" y="1472" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Tabelle</text>
+<text x="1090" y="1495" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#454b60" text-anchor="start">books, users, user_history</text>
+<rect x="32" y="374" width="240" height="150" rx="12" fill="#e3a3a3"/><rect x="32" y="370" width="240" height="150" rx="12" fill="#ffffff" stroke="#e3a3a3" stroke-width="1.5"/>
+<text x="52" y="402" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Gestione degli errori</text>
+<text x="52" y="425" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#983030" text-anchor="start">GlobalExceptionHandler</text>
+<text x="52" y="452" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Trasforma le eccezioni</text>
+<text x="52" y="474" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">in risposte ProblemDetail</text>
+<rect x="32" y="686" width="240" height="150" rx="12" fill="#e3a3a3"/><rect x="32" y="682" width="240" height="150" rx="12" fill="#ffffff" stroke="#e3a3a3" stroke-width="1.5"/>
+<text x="52" y="714" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Eccezioni</text>
+<text x="52" y="737" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#983030" text-anchor="start">model/exception/</text>
+<text x="52" y="764" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">16 eccezioni: dati non</text>
+<text x="52" y="786" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">validi, elementi non trovati,</text>
+<text x="52" y="808" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">conflitti</text>
+<rect x="32" y="893" width="240" height="150" rx="12" fill="#8fc4ca"/><rect x="32" y="889" width="240" height="150" rx="12" fill="#ffffff" stroke="#8fc4ca" stroke-width="1.5"/>
+<text x="52" y="921" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Testi delle risposte</text>
+<text x="52" y="944" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#1f6068" text-anchor="start">Messages</text>
+<text x="52" y="971" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">In italiano o in inglese,</text>
+<text x="52" y="993" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">secondo Accept-Language</text>
+<text x="52" y="1015" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">(LanguageConfig)</text>
+<rect x="1498" y="374" width="240" height="150" rx="12" fill="#dcc478"/><rect x="1498" y="370" width="240" height="150" rx="12" fill="#ffffff" stroke="#dcc478" stroke-width="1.5"/>
+<text x="1518" y="402" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">DTO</text>
+<text x="1518" y="425" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#735600" text-anchor="start">model/dto/</text>
+<text x="1518" y="452" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Libri, utenti, storico,</text>
+<text x="1518" y="474" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">statistiche e filtri</text>
+<text x="1518" y="496" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">di ricerca</text>
+<rect x="1498" y="1153" width="240" height="150" rx="12" fill="#dcc478"/><rect x="1498" y="1149" width="240" height="150" rx="12" fill="#ffffff" stroke="#dcc478" stroke-width="1.5"/>
+<text x="1518" y="1181" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="20" font-weight="600" fill="#1f1a2e" text-anchor="start">Entità</text>
+<text x="1518" y="1204" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#735600" text-anchor="start">model/entity/</text>
+<text x="1518" y="1231" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">User: da 0 a 5 libri</text>
+<text x="1518" y="1253" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">Book: un solo proprietario</text>
+<text x="1518" y="1275" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">UserHistory: lo storico</text>
+<path d="M515 230V366" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="529" y="281" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">HTTP</text>
+<text x="577" y="281" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">/api/books</text>
+<path d="M515 520V678" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="529" y="593" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">delega</text>
+<path d="M955 230V366" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="969" y="281" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">HTTP</text>
+<text x="1017" y="281" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">/api/users</text>
+<path d="M955 520V678" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="969" y="593" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">delega</text>
+<path d="M1255 230V366" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="1269" y="281" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">HTTP</text>
+<text x="1317" y="281" font-family="Consolas, Menlo, monospace" font-size="15" font-weight="400" fill="#4d4660" text-anchor="start">/api/stats</text>
+<path d="M1255 520V678" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="1269" y="593" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">delega</text>
+<path d="M515 832V1166" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="529" y="1101" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">legge e scrive</text>
+<path d="M955 832V1166" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="969" y="1101" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">legge e scrive</text>
+<path d="M735 1028V1166" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="749" y="1101" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">legge e scrive</text>
+<path d="M625 832V896" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<path d="M845 832V896" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="735" y="870" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="middle">registrano</text>
+<path d="M820 757H654" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="735" y="744" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="middle">assegna, passa</text>
+<text x="735" y="782" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="middle">e restituisce</text>
+<path d="M1137 832V1280H955V1250" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<path d="M955 1280H515V1250" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="1151" y="1101" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">conta libri e utenti</text>
+<path d="M885 1308V1386" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="899" y="1354" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">JPA / Hibernate</text>
+<path d="M356 757H276" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="314" y="744" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="middle">lancia</text>
+<path d="M356 964H276" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="314" y="951" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="middle">usa</text>
+<path d="M152 678V528" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="166" y="609" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">intercettate da</text>
+<path d="M152 370V135H352" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="166" y="281" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">400, 404, 409</text>
+<path d="M1414 445H1494" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="1454" y="432" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="middle">usa</text>
+<path d="M1414 1224H1494" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)"/>
+<text x="1454" y="1211" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="middle">gestisce</text>
+<path d="M1618 1149V528" fill="none" stroke="#6a5a94" stroke-width="2.5" stroke-linejoin="round" marker-end="url(#f)" stroke-dasharray="7 6"/>
+<text x="1634" y="832" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">convertite</text>
+<text x="1634" y="854" font-family="'Segoe UI', system-ui, Helvetica, Arial, sans-serif" font-size="16" font-weight="400" fill="#4d4660" text-anchor="start">dai service</text>
 </svg>
